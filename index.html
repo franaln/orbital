@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Orbital</title>
+<meta name="claude:search" content="Orbital: a one-screen arcade space game for phones, in Spanish. The player steers a tiny ship with four compressed-gas jets past planets, moons, stars and black holes under Newtonian gravity, closing orbits to refuel, in an endless mode or ten short orbital missions rated with stars. Retro travel-poster look in deep petrol, cream and coral. Orbital mechanics, gravity slingshot, Flappy Bird style endless game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&family=Righteous&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0f2b30;--deep:#0a1f23;--ink:#fbeed3;--dim:#a9c0b8;--hot:#ff6f4e;--gas:#8fe0c8}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Barlow,"Avenir Next",system-ui,sans-serif;overflow:hidden;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:flex;flex-direction:column}
+[hidden]{display:none!important}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+h1,h2,#score{font-family:Righteous,"Avenir Next",system-ui,sans-serif;font-weight:400;margin:0;line-height:1.05}
+#hud{z-index:1;position:absolute;inset:10px 14px auto;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+#score{font-size:44px;white-space:nowrap}#score small{font-size:.42em}#fin small{display:block;font-size:.3em;margin-top:4px}
+#read{font-size:14px;color:var(--dim);line-height:1.35;font-variant-numeric:tabular-nums}
+#read .v{font:400 28px/1.15 Righteous,system-ui,sans-serif;color:var(--ink)}#read .v small{font:500 14px Barlow,system-ui,sans-serif;color:var(--dim)}
+#read .bad{color:var(--hot);font-weight:700}
+#hud nav{display:flex;gap:4px;pointer-events:auto}
+#hud nav button{width:44px;height:44px;padding:11px;background:none;border:0;color:var(--ink);border-radius:50%}
+#msg{position:absolute;top:150px;left:16px;right:16px;text-align:center;font-weight:700;font-size:18px;pointer-events:none;text-shadow:0 0 8px var(--bg),0 0 3px var(--bg)}
+#msg.bad{color:var(--hot)}
+.panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:7vh 24px 18px;border:0}
+.panel h1{font-size:clamp(44px,14vw,64px)}
+.panel h2{font-size:38px}
+.panel p{margin:8px 0 0;max-width:34ch}
+#menu ul{list-style:none;margin:auto 0 0;padding:0;max-width:380px;display:grid;gap:5px;font-size:15px;line-height:1.3;text-shadow:0 0 6px var(--bg)}
+#over,#paused{background:#0a1f23d9;justify-content:center;padding-block:18px}
+#over .big{font:400 92px/1 Righteous,system-ui,sans-serif;margin-top:14px}
+.go{margin-top:18px;min-height:52px;padding:0 30px;border:0;border-radius:26px;background:var(--hot);color:#2b0f08;font:700 18px Barlow,system-ui,sans-serif;cursor:pointer}
+#menu .row{display:flex;gap:10px;justify-content:center}
+.alt{background:#1c444a;color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}.row .go{margin:0;padding:0 24px}
+.st{display:inline-flex;gap:3px;color:#f2c983}.st svg{width:20px;height:20px}.st .no{color:#2d5a60}
+#fst{margin-top:18px}#fst svg{width:52px;height:52px}
+#list{background:var(--bg);padding:14px 16px 0;cursor:auto;align-items:stretch}
+#list header{display:flex;align-items:center;gap:6px;max-width:560px;width:100%;margin:0 auto 8px}
+#list header button{width:44px;height:44px;padding:11px;border:0;background:none;color:var(--ink)}
+#list h2{font-size:30px}
+#ms{overflow-y:auto;touch-action:pan-y;flex:1;min-height:0;max-width:560px;width:100%;margin:0 auto;padding-bottom:16px;display:flex;flex-direction:column;gap:8px}
+#ms button{flex:none;display:grid;grid-template:auto auto/minmax(0,1fr) auto;gap:2px 10px;align-items:center;text-align:left;min-height:60px;padding:9px 16px;border:0;border-radius:16px;background:#1a3f45;color:var(--ink);font:500 14px/1.3 Barlow,system-ui,sans-serif;touch-action:pan-y;cursor:pointer}
+#ms b{font-size:17px}#ms .st{grid-area:1/2/3/3}#ms span{color:var(--dim)}
+#brief{justify-content:flex-end;padding-bottom:16px}
+#brief>div{background:#0a1f23ee;border-radius:22px;padding:16px 18px 18px;max-width:440px;width:100%}
+#brief h2{font-size:28px}#brief #bg1{font-weight:700;font-size:17px;max-width:none}#brief #bh{color:var(--dim);font-size:15px;max-width:none}
+#pad{flex:none;background:var(--deep);padding:8px 12px max(14px,env(safe-area-inset-bottom,0px))}
+#tank{display:flex;align-items:center;gap:10px;max-width:520px;margin:0 auto 8px;font-size:14px;color:var(--dim)}
+#tank div{flex:1;height:10px;border-radius:5px;background:#1c444a;overflow:hidden}
+#tank i{display:block;height:100%;width:100%;background:var(--gas);border-radius:5px;transform-origin:left}
+#tank.low i{background:var(--hot)}
+#keys{display:grid;grid-template:62px 62px/1fr 1fr 1fr;gap:8px;max-width:520px;margin:auto}
+#keys button{border:0;border-radius:18px;background:#1c444a;color:var(--ink);font:700 14px/1 Barlow,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;touch-action:none;box-shadow:inset 0 -4px #14353a}
+#keys button.tip{box-shadow:0 0 0 3px var(--gas)}
+#keys button.on{background:var(--gas);color:#0a1f23;box-shadow:none}
+#kl,#kr{grid-row:1/3}#kl{grid-column:1}#kf,#kb{grid-column:2}#kr{grid-column:3;grid-row:1/3}#kf{grid-row:1}#kb{grid-row:2}
+svg{width:22px;height:22px;fill:currentColor;display:block;pointer-events:none}
+#kl svg,#kr svg{width:34px;height:34px}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media(max-height:600px){#keys{grid-template-rows:46px 46px}#menu ul li:nth-child(n+3){display:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv" aria-label="Campo de juego"></canvas>
+  <div id="hud">
+    <div id="info"><div id="score"></div><div id="read"></div></div>
+    <nav>
+      <button id="bfull" aria-label="Pantalla completa" hidden><svg viewBox="0 0 24 24"><path id="fpath" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="bsnd" aria-label="Sonido"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path id="wave" d="M16 8q3 4 0 8M19 5q5 7 0 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <button id="bpause" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+    </nav>
+  </div>
+  <div id="msg" role="status"></div>
+  <div id="menu" class="panel">
+    <h1>Orbital</h1>
+    <p>Viajá entre planetas, lunas y estrellas usando su gravedad.</p>
+    <ul>
+      <li>Mantené apretado para empujar más fuerte.</li>
+      <li>Los puntos muestran hacia dónde vas a ir.</li>
+      <li>En el halo, la gravedad le gana a tus chorros.</li>
+      <li>Una vuelta completa a un astro llena el gas.</li>
+    </ul>
+    <div class="row"><button class="go" id="bgo">Despegar</button><button class="go alt" id="bmis">Misiones</button></div>
+  </div>
+  <div id="over" class="panel" hidden>
+    <h2 id="why"></h2>
+    <div class="st" id="fst"></div>
+    <div class="big" id="fin"></div>
+    <p id="sum"></p>
+    <div class="row"><button class="go" id="bnext">Siguiente</button><button class="go" id="bagain">Otra vez</button><button class="go alt" id="bout">Inicio</button></div>
+  </div>
+  <div id="list" class="panel" hidden>
+    <header><button id="bback" aria-label="Volver"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Misiones</h2></header>
+    <div id="ms"></div>
+  </div>
+  <div id="brief" class="panel" hidden>
+    <div><h2 id="bn"></h2><p id="bg1"></p><p id="bh"></p><button class="go" id="bstart">Empezar</button></div>
+  </div>
+  <div id="paused" class="panel" hidden>
+    <h2>En pausa</h2>
+    <div class="row"><button class="go" id="bres">Seguir</button><button class="go alt" id="bretry">Reiniciar</button><button class="go alt" id="bquit">Salir</button></div>
+  </div>
+</div>
+<div id="pad">
+  <div id="tank"><span>Gas</span><div><i id="gas"></i></div></div>
+  <div id="keys">
+    <button id="kl" data-k="l" aria-label="Empujar a la izquierda"><svg viewBox="0 0 24 24"><path d="M17 3v18L4 12z"/></svg></button>
+    <button id="kf" data-k="f"><svg viewBox="0 0 24 24"><path d="M3 17h18L12 5z"/></svg>Acelerar</button>
+    <button id="kb" data-k="b"><svg viewBox="0 0 24 24"><path d="M3 7h18l-9 12z"/></svg>Frenar</button>
+    <button id="kr" data-k="r" aria-label="Empujar a la derecha"><svg viewBox="0 0 24 24"><path d="M7 3v18l13-9z"/></svg></button>
+  </div>
+</div>
+
+<script id="core">
+/* Física y reglas, sin nada de pantalla (se puede correr en Node).
+   Unidades de juego: largo u, tiempo s. Masa: GM = K·densidad·R³, con densidades reales en g/cm³.
+   La nave es una partícula de prueba atraída por todos los astros cercanos a la vez (ley 1/r²).
+   Los astros principales están fijos: no caen hacia sus vecinos, así que el tirón lejano, que en la
+   realidad arrastraría por igual al planeta y a la nave, deformaría toda órbita. Por eso cada astro
+   tiene esfera de influencia: 1/r² exacto hasta NEAR, y de ahí se apaga suavemente hasta FAR.
+   Lunas, asteroides y satélites siguen elipses de Kepler exactas alrededor de su astro. */
+const Core = (() => {
+  const K = 2.84, JET = 75, BURN = 1 / 6, DT = 1 / 240, SHIP = 5, NEAR = 240, FAR = 420, LANE = 540, BACK = 1000, LOST = 8, LY = 138;
+  // Avance en años luz: la separación media entre astros (unas 585 u) equivale a los 4,2 años luz del Sol a Próxima Centauri.
+  // Se mide el punto más lejano alcanzado, desde el borde de la órbita inicial: dar vueltas o retroceder no suma ni resta.
+  const dist = g => Math.max(0, g.top - 90) / LY;
+  // Velocidad en múltiplos de c, coherente con esa escala si un segundo de juego es un mes de viaje (c = 1 año luz por año).
+  const inC = v => v * 12 / LY;
+  // Dificultad del modo infinito: 1 al despegar, 0 desde el astro 9.
+  const ease = n => Math.max(0, 1 - n / 9);
+  const mass = (rho, R) => K * rho * R ** 3;
+  function rng(a) { return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+  // Posición en una órbita kepleriana: ecuación de Kepler M = E − e·sen E, por Newton.
+  function kepler(o, t) {
+    const M = (o.m0 + o.w * t) % (2 * Math.PI);
+    let E = M;
+    if (o.e) { E = M + o.e * Math.sin(M); for (let i = 0; i < 4; i++) E -= (E - o.e * Math.sin(E) - M) / (1 - o.e * Math.cos(E)); }
+    const x = o.a * (Math.cos(E) - o.e), y = o.a * Math.sqrt(1 - o.e * o.e) * Math.sin(E);
+    return [x * o.c - y * o.s, x * o.s + y * o.c];
+  }
+  const orbit = (mu, a, e, arg, m0, dir) => ({ a, e, m0, w: dir * Math.sqrt(mu / a ** 3), c: Math.cos(arg), s: Math.sin(arg) });
+
+  function place(bodies, t) {
+    for (const b of bodies) {
+      if (b.o) { const p = kepler(b.o, t); b.x = b.sys.x + p[0]; b.y = b.sys.y + p[1]; }
+      else { b.x = b.sys.x; b.y = b.sys.y; }
+    }
+  }
+  function gravity(bodies, x, y, out) {
+    let ax = 0, ay = 0;
+    for (const b of bodies) {
+      if (!b.gm) continue;
+      const dx = b.x - x, dy = b.y - y, r = Math.hypot(dx, dy);
+      if (r > FAR) continue;
+      // Agujero negro: potencial de Paczyński–Wiita, GM/(r−rs)², que imita la relatividad cerca del horizonte.
+      const d = b.rs ? Math.max(r - b.rs, 1) : Math.max(r, 1), q = Math.max(0, (r - NEAR) / (FAR - NEAR));
+      const g = b.gm / (d * d * Math.max(r, 1)) * (1 - q * q * (3 - 2 * q));
+      ax += dx * g; ay += dy * g;
+    }
+    out[0] = ax; out[1] = ay;
+  }
+  const A = [0, 0];
+  // Verlet de velocidades: simpléctico, conserva la energía a largo plazo.
+  function step(s, bodies, tx, ty, dt) {
+    gravity(bodies, s.x, s.y, A);
+    const ax = A[0] + tx, ay = A[1] + ty;
+    s.x += s.vx * dt + ax * dt * dt / 2; s.y += s.vy * dt + ay * dt * dt / 2; s.t += dt;
+    place(bodies, s.t);
+    gravity(bodies, s.x, s.y, A);
+    s.vx += (ax + A[0] + tx) * dt / 2; s.vy += (ay + A[1] + ty) * dt / 2;
+  }
+  function hit(s, bodies) {
+    for (const b of bodies) if (b.kind !== 'tank' && Math.hypot(b.x - s.x, b.y - s.y) < b.R + SHIP) return b;
+    return null;
+  }
+
+  const NAME = { rock: 'un planeta rocoso', gas: 'un gigante gaseoso', star: 'una estrella', dwarf: 'una enana blanca', hole: 'un agujero negro', moon: 'una luna', ast: 'un asteroide', sat: 'un satélite' };
+
+  function makeSystem(i, y, r) {
+    const sys = { i, x: 0, y, gm: 0, R: 0, bodies: [], turn: 0, laps: 0, quarters: 0, passed: false };
+    const pick = i === 0 ? 'home' : i < 3 ? 'rock' : i === 3 ? 'moon' : i === 4 ? 'gas'
+      : ['rock', 'moon', 'gas', 'moon', 'star', 'gas', 'star', 'dwarf', 'binary', 'hole'][Math.floor(r() * Math.min(10, 2 + (i - 3) * .6))];
+    const u = (a, b) => a + (b - a) * r(), dir = () => r() < .5 ? -1 : 1;
+    const add = (kind, R, gm, o, more) => { const b = { kind, R, gm, o, sys, x: 0, y: 0, hue: Math.floor(r() * 4), id: r(), ...more }; sys.bodies.push(b); return b; };
+    const sat = (kind, R, gm, a, e) => add(kind, R, gm, orbit(sys.gm, a, e, u(0, 6.28), u(0, 6.28), dir()));
+    if (pick === 'home' || pick === 'rock' || pick === 'moon') {
+      const R = pick === 'home' ? 32 : u(27 + 7 * ease(i), 40); sys.R = R; sys.gm = mass(5.5, R); add('rock', R, sys.gm, null);
+      if (pick === 'moon') { const m = u(8, 12); sat('moon', m, mass(3.3, m), u(3.3, 4) * R, u(0, .15)); }
+      else if (i > 3) sat('sat', 7, 0, u(2.6, 3.4) * R, u(0, .2));
+    } else if (pick === 'gas') {
+      const R = u(52, 68); sys.R = R; sys.gm = mass(1.3, R); add('gas', R, sys.gm, null, { ring: r() < .6 });
+      const m = u(8, 11); sat('moon', m, mass(3.3, m), u(2.3, 2.6) * R, u(0, .1));
+      if (i > 6) sat('moon', 7, mass(3, 7), 3.2 * R, 0);
+    } else if (pick === 'star') {
+      const R = u(58, 72); sys.R = R; sys.gm = mass(1.4, R); add('star', R, sys.gm, null);
+      const n = 3 + Math.min(4, Math.floor(i / 5)), a = u(2.4, 2.8) * R, d = dir(), m0 = u(0, 6.28);
+      for (let k = 0; k < n; k++) add('ast', u(5, 9), 0, orbit(sys.gm, a, .06, 1, m0 + k * .42, d));
+    } else if (pick === 'dwarf') {
+      sys.R = 10; sys.gm = 1.5e6; add('dwarf', 10, sys.gm, null); sat('ast', 8, 0, u(120, 150), u(.1, .3));
+    } else if (pick === 'hole') {
+      sys.R = 13; sys.gm = 2.4e6; add('hole', 13, sys.gm, null, { rs: 10 });
+    } else {
+      const R1 = u(30, 36), R2 = u(22, 27), g1 = mass(4, R1), g2 = mass(4, R2), a = 2.4 * (R1 + R2), m0 = u(0, 6.28);
+      sys.gm = g1 + g2; sys.R = a * .7;
+      const w = orbit(sys.gm, a, 0, 0, m0, 1);
+      add('star', R1, g1, { ...w, a: a * g2 / sys.gm }); add('star', R2, g2, { ...w, a: a * g1 / sys.gm, m0: m0 + Math.PI });
+    }
+    sys.big = ['gas', 'star', 'hole', 'binary', 'dwarf'].includes(pick);
+    if (i > 0 && r() < .5) add('tank', 11, 0, orbit(sys.gm, Math.max(sys.R * 1.75, 75), 0, 0, u(0, 6.28), dir()));
+    return sys;
+  }
+
+  function newGame(seed) {
+    const r = rng(seed), g = { r, systems: [], bodies: [], n: 0, nextY: 0, side: r() < .5 ? -1 : 1,
+      s: { x: 78, y: 0, vx: 0, vy: 0, t: 0 }, hx: 0, hy: 1, gas: 1, laps: 0, passed: 0, top: 0, lost: 0, dead: null, ev: [], dom: null, ang: 0, free: true };
+    fill(g);
+    const h = g.systems[0]; h.passed = true; g.s.vy = Math.sqrt(h.gm / 78); g.dom = h;
+    return g;
+  }
+  function fill(g) {
+    let ch = false;
+    while (g.nextY < g.s.y + 1500) {
+      const sys = makeSystem(g.n, 0, g.r);
+      if (g.n) { sys.y = g.nextY + (sys.big ? 90 : 0); sys.x = g.side * (50 + g.r() * 100 * (1 - .5 * ease(g.n))); g.side *= -1; }
+      g.nextY = sys.y + (sys.big ? 560 : 470) + 110 * ease(g.n); g.n++; g.systems.push(sys); ch = true;
+    }
+    while (g.systems[0].y < g.s.y - 1300) { g.systems.shift(); ch = true; }
+    if (ch) { g.bodies = g.systems.flatMap(q => q.bodies); place(g.bodies, g.s.t); }
+  }
+
+  /* Misiones: escenas fijas con un objetivo orbital. Cada una define sus astros, el estado inicial,
+     los segundos de chorro del tanque y done(g), que decide si se cumplió. stars = gas que tiene que
+     sobrar (0 a 1) para 2 y 3 estrellas; se fijaron a partir de soluciones buscadas por computadora. */
+  const planet = (x, y, R, kind = 'rock', rho = 5.5, hue = 0) => ({ x, y, R, gm: mass(rho, R), list: [{ kind, R, gm: mass(rho, R), hue }] });
+  const ring = (gm, r) => ({ x: r, y: 0, vx: 0, vy: Math.sqrt(gm / r) });
+  // Órbita sin chorros, cerrada, con periapsis y apoapsis dentro de [lo, hi], sostenida 1,5 s.
+  const band = (g, lo, hi) => { const q = elements(g), a = -g.dom.gm / (2 * q.E); return q.E < 0 && a * (1 - q.e) >= lo && a * (1 + q.e) <= hi; };
+  const hold = (g, ok, dt) => { g.hold = ok && !g.jf && !g.jl ? g.hold + dt : 0; return g.hold > 1.5; };
+  const from = (g, k) => Math.hypot(g.s.x - g.systems[k].x, g.s.y - g.systems[k].y);
+  const E32 = mass(5.5, 32);
+  const MISSIONS = [
+    { id: 'escape', name: 'Escapar', goal: 'Salí del círculo punteado', hint: 'Acelerar en el sentido en que ya vas es lo que más energía suma.',
+      tank: 1.5, stars: [0.5, 0.75], view: [0, 20, 560, 640], lim: 420, start: ring(E32, 78), sys: () => [planet(0, 0, 32)], marks: [{ sys: 0, r: 260 }], done: g => from(g, 0) > 260 },
+    { id: 'circular', name: 'Circularizar', goal: 'Dejá la órbita casi redonda: e menor que 0,1', hint: 'Estás en el punto más lejano, donde vas más lento. Un empujón ahí sube el punto opuesto.',
+      tank: 1.5, stars: [0.5, 0.78], view: [30, 10, 440, 520], lim: 420, start: { x: 170, y: 0, vx: 0, vy: Math.sqrt(E32 / 170 * .45) }, sys: () => [planet(0, 0, 32, 'rock', 5.5, 1)], marks: [], hold: 1,
+      done: (g, dt) => { const q = elements(g); return hold(g, q.E < 0 && q.e < .1, dt); } },
+    { id: 'subir', name: 'Subir de órbita', goal: 'Quedá orbitando dentro de la franja', hint: 'Son dos empujones: uno abajo para llegar a la franja y otro arriba para quedarte.',
+      tank: 1.6, stars: [0.4, 0.7], view: [0, 15, 420, 520], lim: 420, start: ring(E32, 70), sys: () => [planet(0, 0, 32, 'rock', 5.5, 2)], marks: [{ sys: 0, r: 130, r2: 170 }], hold: 1, done: (g, dt) => hold(g, band(g, 130, 170), dt) },
+    { id: 'cita', name: 'Encuentro', goal: 'Alcanzá el tanque que va adelante', hint: 'Si acelerás, subís y das vueltas más lentas. Para alcanzarlo, frená un poco.',
+      tank: 2, stars: [0.6, 0.9], view: [0, 15, 400, 500], lim: 420, start: ring(E32, 105),
+      sys: () => { const p = planet(0, 0, 32, 'rock', 5.5, 3); p.list.push({ kind: 'tank', R: 11, gm: 0, o: orbit(E32, 105, 0, 0, 1.2, 1) }); return [p]; }, marks: [], done: g => g.got > 0 },
+    { id: 'luna', name: 'Sobrevolar la luna', goal: 'Pasá por el círculo de la luna sin chocarla', hint: 'Apuntá adonde la luna va a estar, no adonde está. Los puntos ya lo tienen en cuenta.',
+      tank: 1.5, stars: [0.5, 0.85], view: [0, 15, 480, 600], lim: 420, start: ring(E32, 72),
+      sys: () => { const p = planet(0, 0, 32); p.list.push({ kind: 'moon', R: 14, gm: mass(3.3, 14), o: orbit(E32, 195, 0, 0, 2.4, 1) }); return [p]; }, marks: [{ sys: 0, body: 1, r: 42 }],
+      done: g => { const m = g.systems[0].bodies[1]; return Math.hypot(m.x - g.s.x, m.y - g.s.y) < 42; } },
+    { id: 'viaje', name: 'Cambiar de planeta', goal: 'Dale una vuelta al planeta de arriba', hint: 'Escapá hacia arriba y frená cerca del otro planeta para que te capture.',
+      tank: 4, stars: [0.6, 0.85], view: [0, 20, 460, 760], lim: 560, start: { x: 12, y: -200, vx: 0, vy: Math.sqrt(E32 / 72) }, sys: () => [planet(-60, -200, 32), planet(60, 210, 34, 'rock', 5.5, 1)], marks: [], lap: 2, done: g => g.systems[1].laps > 0 },
+    { id: 'cinturon', name: 'Cruzar el cinturón', goal: 'Quedá en órbita del lado de adentro', hint: 'Los asteroides giran como vos. Frená para caer hacia adentro y frená de nuevo para quedarte.',
+      tank: 3, stars: [0.3, 0.55], view: [0, 15, 440, 540], lim: 420, start: ring(mass(1.4, 50), 190),
+      sys: () => { const p = planet(0, 0, 50, 'star', 1.4); for (let k = 0; k < 8; k++) p.list.push({ kind: 'ast', R: 6 + k % 3, gm: 0, o: orbit(p.gm, 145, 0, 0, k * Math.PI / 4 + .3, 1) }); return [p]; },
+      marks: [{ sys: 0, r: 62, r2: 118 }], hold: 1, done: (g, dt) => hold(g, band(g, 62, 118), dt) },
+    { id: 'reversa', name: 'Marcha atrás', goal: 'Dale una vuelta en sentido horario', hint: 'Dar la vuelta cuesta menos lejos del planeta, donde vas más despacio.',
+      tank: 3.5, stars: [0.25, 0.5], view: [0, 15, 460, 580], lim: 420, start: ring(E32, 90), sys: () => [planet(0, 0, 32, 'rock', 5.5, 2)], marks: [], lap: 1, dir: -1, done: g => g.systems[0].laps > 0 && g.lapDir < 0 },
+    { id: 'soles', name: 'Dos soles', goal: 'Dale una vuelta a la estrella doble', hint: 'De lejos, las dos estrellas tiran como si fueran una sola. De cerca, no.',
+      tank: 3, stars: [0.4, 0.75], view: [0, 0, 500, 660], lim: 460, start: { x: -160, y: -230, vx: 15, vy: 65 },
+      sys: () => { const g1 = mass(4, 26), g2 = mass(4, 21), a = 100, w = orbit(g1 + g2, a, 0, 0, 0, 1); return [{ x: 0, y: 0, R: 80, gm: g1 + g2, list: [{ kind: 'star', R: 26, gm: g1, o: { ...w, a: a * g2 / (g1 + g2) } }, { kind: 'star', R: 21, gm: g2, o: { ...w, a: a * g1 / (g1 + g2), m0: Math.PI } }] }]; },
+      marks: [], lap: 1, done: g => g.systems[0].laps > 0 },
+    { id: 'horizonte', name: 'Rozar el horizonte', goal: 'Entrá al círculo chico y salí del grande', hint: 'Acelerar en el punto más bajo, donde vas más rápido, es lo que más energía da (efecto Oberth).',
+      tank: 2, stars: [0.6, 0.9], view: [0, 0, 580, 680], lim: 460, start: { x: -130, y: -190, vx: -34, vy: 60 },
+      sys: () => [{ x: 0, y: 0, R: 13, gm: 2.4e6, list: [{ kind: 'hole', R: 13, gm: 2.4e6, rs: 10 }] }], marks: [{ sys: 0, r: 50 }, { sys: 0, r: 320 }],
+      done: g => { const d = from(g, 0); if (d < 50) g.flag = true; return g.flag && d > 320; } },
+  ];
+  function newMission(k) {
+    const m = MISSIONS[k], g = newGame(1);
+    g.systems = m.sys().map(q => { const sys = { i: 1, x: q.x, y: q.y, gm: q.gm, R: q.R, turn: 0, laps: 0, passed: true }; sys.bodies = q.list.map((b, j) => ({ x: 0, y: 0, hue: 0, id: (j * .37 + .2) % 1, ...b, sys })); return sys; });
+    g.bodies = g.systems.flatMap(q => q.bodies); g.s = { ...m.start, t: 0 }; place(g.bodies, 0);
+    const v = Math.hypot(g.s.vx, g.s.vy);
+    Object.assign(g, { m, k, hx: g.s.vx / v, hy: g.s.vy / v, dom: g.systems[0], ang: Math.atan2(g.s.y - g.systems[0].y, g.s.x - g.systems[0].x), hold: 0, got: 0, flag: false, won: 0, lapDir: 0, sense: 0 });
+    return g;
+  }
+  const starsFor = (m, gas) => gas >= m.stars[1] ? 3 : gas >= m.stars[0] ? 2 : 1;
+
+  // Chorro gradual: arranca en SOFT y llega a 1 tras RAMP segundos apretado; al soltar o cambiar de lado vuelve a cero.
+  const SOFT = .1, RAMP = 1;
+  const throttle = (now, dir, dt) => !dir ? 0 : Math.sign(now) !== dir ? dir * SOFT : dir * Math.min(1, Math.abs(now) + (1 - SOFT) * dt / RAMP);
+
+  // Un paso de juego. inp: {l, r, f, b}. Los chorros empujan según hacia dónde va la nave.
+  function tick(g, inp, dt = DT) {
+    const s = g.s, sp = Math.hypot(s.vx, s.vy);
+    if (sp > 6) { g.hx = s.vx / sp; g.hy = s.vy / sp; }
+    let f = (inp.f ? 1 : 0) - (inp.b && sp > 6 ? 1 : 0), l = (inp.l ? 1 : 0) - (inp.r ? 1 : 0);
+    f = throttle(g.jf || 0, f, dt); l = throttle(g.jl || 0, l, dt);
+    const use = Math.abs(f) + Math.abs(l);
+    if (use) { if (g.gas <= 0) f = l = 0; else g.gas = Math.max(0, g.gas - use * (g.m ? 1 / g.m.tank : BURN / (1 + .6 * ease(g.passed))) * dt); }
+    g.jf = f; g.jl = l;
+    step(s, g.bodies, (g.hx * f - g.hy * l) * JET, (g.hy * f + g.hx * l) * JET, dt);
+    const h = hit(s, g.bodies);
+    if (h) { g.dead = NAME[h.kind]; g.deadKind = h.kind; return; }
+
+    for (const b of g.bodies) if (b.kind === 'tank' && Math.hypot(b.x - s.x, b.y - s.y) < b.R + 10) {
+      b.sys.bodies = b.sys.bodies.filter(q => q !== b); g.bodies = g.bodies.filter(q => q !== b);
+      if (g.m) { g.got++; continue; }
+      g.gas = Math.min(1, g.gas + .5); g.ev.push(['Tanque extra: medio tanque más', 'tank']);
+    }
+    // Astro dominante: el que más tira en este punto. Alrededor de él se cuentan las vueltas.
+    let d = null, best = 0;
+    for (const q of g.systems) { const a = q.gm / ((q.x - s.x) ** 2 + (q.y - s.y) ** 2); if (a > best) { best = a; d = q; } }
+    const dx = s.x - d.x, dy = s.y - d.y, ang = Math.atan2(dy, dx);
+    if (d !== g.dom) { if (g.dom) g.dom.turn = 0; g.dom = d; d.turn = 0; }
+    else { let q = ang - g.ang; if (q > Math.PI) q -= 2 * Math.PI; if (q < -Math.PI) q += 2 * Math.PI; d.turn += q; }
+    g.ang = ang;
+    if (g.m) {
+      const sense = Math.sign(dx * s.vy - dy * s.vx); if (sense !== g.sense) { d.turn = 0; g.sense = sense; }
+      if (Math.abs(d.turn) >= 2 * Math.PI) { g.lapDir = Math.sign(d.turn); d.turn = 0; d.laps++; }
+      if (g.m.done(g, dt)) { g.won = starsFor(g.m, g.gas); return; }
+      g.lost = Math.hypot(s.x - g.m.view[0], s.y - g.m.view[1]) > g.m.lim ? g.lost + dt : 0;
+      if (g.lost > LOST) { g.dead = 'lost'; g.deadKind = 'lost'; }
+      return;
+    }
+    // Cada cuarto de vuelta a un astro nuevo ya devuelve algo de gas; la vuelta entera llena el tanque.
+    const quarter = Math.floor(Math.abs(d.turn) / (Math.PI / 2));
+    if (d.i && !d.laps && quarter > d.quarters && quarter < 4) { d.quarters = quarter; if (g.gas < 1) { g.gas = Math.min(1, g.gas + .05 + .05 * ease(g.passed)); g.ev.push(['+ gas', 'pass']); } }
+    if (Math.abs(d.turn) >= 2 * Math.PI) {
+      d.turn = 0; d.laps++;
+      if (d.i === 0) g.gas = 1;
+      else if (d.laps === 1) { g.gas = 1; g.laps++; g.ev.push(['¡Órbita completa! Tanque lleno', 'lap']); }
+      else { g.gas = Math.min(1, g.gas + .3); g.ev.push(['Otra vuelta: un poco de gas', 'tank']); }
+    }
+    for (const q of g.systems) if (!q.passed && s.y > q.y + q.R + 60) { q.passed = true; g.passed++; g.ev.push(['', 'pass']); }
+    g.top = Math.max(g.top, s.y);
+    g.lost = Math.abs(s.x) > LANE || s.y < g.top - BACK ? g.lost + dt : 0;
+    if (g.lost > LOST) { g.dead = 'lost'; g.deadKind = 'lost'; }
+    fill(g);
+  }
+  // Futuro sin tocar nada: la misma física, con paso más grueso.
+  function predict(g, secs, dt = 1 / 90) {
+    const s = { ...g.s }, pts = []; let h = null;
+    for (let i = 1; i <= secs / dt; i++) { step(s, g.bodies, 0, 0, dt); if (i % 9 === 0) pts.push(s.x, s.y); if ((h = hit(s, g.bodies))) { h = [s.x, s.y]; break; } }
+    place(g.bodies, g.s.t);
+    return { pts, hit: h };
+  }
+  // Elementos orbitales respecto del astro dominante (problema de dos cuerpos).
+  function elements(g) {
+    const s = g.s, d = g.dom, x = s.x - d.x, y = s.y - d.y, r = Math.hypot(x, y);
+    const E = (s.vx ** 2 + s.vy ** 2) / 2 - d.gm / r, h = x * s.vy - y * s.vx;
+    const e = Math.sqrt(Math.max(0, 1 + 2 * E * h * h / d.gm ** 2));
+    // vesc: velocidad de escape acá. low: distancia mínima al centro. out: ya pasó por ahí y se está yendo.
+    return { E, h, e, r, vesc: Math.sqrt(2 * d.gm / r), low: h * h / d.gm / (1 + e), out: E >= 0 && x * s.vx + y * s.vy > 0 };
+  }
+  // Ayuda para aprender a orbitar: 'l' o 'r' para desviarse si vas derecho al astro, 'brake' cerca del punto más bajo si todavía vas de paso, 'wait' si ya quedaste.
+  const LEAD = .4;
+  function tip(g) {
+    const d = g.dom, s = g.s; if (g.m || g.laps >= 3 || !d.i || d.laps || g.dead) return null;
+    const q = elements(g), far = q.E < 0 ? -d.gm / (2 * q.E) * (1 + q.e) : Infinity, low = q.h * q.h / d.gm / (1 + q.e);
+    if (far < 215) return low > d.R + 8 ? 'wait' : null;
+    // El aviso de frenar se corta LEAD segundos antes, porque el dedo tarda en soltar.
+    const v = Math.hypot(s.vx, s.vy), E2 = (v - JET * LEAD * Math.max(0, -g.jf || 0)) ** 2 / 2 - d.gm / q.r;
+    if (g.jf < 0 && E2 < -d.gm / (q.r + 215)) return null;
+    const v2 = v * v, tp = -((s.x - d.x) * s.vx + (s.y - d.y) * s.vy) / v2; // segundos hasta el punto más bajo
+    if (low < d.R + 18 && tp > .5 && q.r < 330) return (d.x - s.x) * s.vy - (d.y - s.y) * s.vx > 0 ? 'l' : 'r'; // astro a la derecha: empujar a la izquierda
+    return low > d.R + 12 && low < 150 && q.r < 200 && tp < .5 && tp > -1.2 ? 'brake' : null;
+  }
+  return { dist, inC, tip, throttle, newGame, newMission, MISSIONS, starsFor, tick, predict, elements, place, step, kepler, orbit, mass, gravity, DT, JET, LANE, BACK, LOST, SHIP };
+})();
+if (typeof module !== 'undefined') module.exports = Core;
+</script>
+
+<script>
+{
+const $ = id => document.getElementById(id), cv = $('cv'), c = cv.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const load = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const save = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const num = (n, d = 0) => n.toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const ly = n => `${num(n, 1)} <small>años luz</small>`;
+const INK = '#fbeed3', BG = '#0f2b30', HOT = '#ff6f4e', GAS = '#8fe0c8';
+let W = 1, H = 1, z = 1, dpr = 1, g, mode = 'menu', cam = { x: 0, y: 0 }, bits = [], acc = 0, last = 0, msgT = 0, overAt = 0;
+let best = +load('periapsis.al') || 0, mute = load('periapsis.mute') === '1';
+let mis = {}; try { mis = JSON.parse(load('periapsis.misiones')) || {}; } catch {}
+const starRow = n => [1, 2, 3].map(i => `<svg viewBox="0 0 24 24" class="${i > n ? 'no' : ''}"><path d="M12 2l3 6.6 7.2.8-5.4 4.8 1.6 7.1L12 17.7l-6.4 3.6 1.6-7.1L1.8 9.4 9 8.6z"/></svg>`).join('');
+const inp = { l: 0, r: 0, f: 0, b: 0 };
+
+const stars = Array.from({ length: 130 }, (_, i) => ({ x: Math.random(), y: Math.random(), r: .5 + Math.random() * 1.3, d: .05 + (i % 3) * .09 }));
+function size() {
+  dpr = Math.min(2, devicePixelRatio || 1); W = $('stage').clientWidth; H = $('stage').clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+}
+const ro = new ResizeObserver(size); ro.observe($('stage')); size();
+
+/* ---- Sonido ---- */
+let au, hiss;
+function audio() {
+  if (au) { au.resume?.(); return; }
+  try {
+    au = new (window.AudioContext || window.webkitAudioContext)();
+    const n = au.createBuffer(1, au.sampleRate, au.sampleRate), d = n.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = au.createBufferSource(); src.buffer = n; src.loop = true;
+    const f = au.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = .6;
+    hiss = au.createGain(); hiss.gain.value = 0; src.connect(f).connect(hiss).connect(au.destination); src.start();
+  } catch { au = null; }
+}
+function tone(fr, at = 0, len = .16, type = 'triangle', v = .12) {
+  if (!au || mute) return;
+  const o = au.createOscillator(), q = au.createGain(), t = au.currentTime + at;
+  o.type = type; o.frequency.setValueAtTime(fr, t); if (type === 'sawtooth') o.frequency.exponentialRampToValueAtTime(30, t + len);
+  q.gain.setValueAtTime(v, t); q.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(q).connect(au.destination); o.start(t); o.stop(t + len);
+}
+const sfx = { pass: () => tone(520), tank: () => { tone(620); tone(830, .08); }, lap: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, i * .08, .25)), dead: () => tone(190, 0, .6, 'sawtooth', .2) };
+
+/* ---- Estado ---- */
+function say(t, bad, secs = 1.8) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; msgT = secs; }
+function show() {
+  $('menu').hidden = mode !== 'menu'; $('over').hidden = mode !== 'over'; $('paused').hidden = mode !== 'pause'; $('list').hidden = mode !== 'list'; $('brief').hidden = mode !== 'brief';
+  $('hud').hidden = mode === 'list'; $('info').style.visibility = mode === 'menu' ? 'hidden' : ''; $('bpause').style.visibility = mode === 'play' ? '' : 'hidden';
+}
+function fresh() { g = Core.newGame(Math.random() * 2 ** 31 | 0); cam.x = 0; cam.y = 0; bits = []; acc = 0; clearInput(); }
+function start() { audio(); if (g.m || mode !== 'menu') fresh(); mode = 'play'; show(); say('Acelerá cuando la nave apunte hacia arriba', false, 4); }
+function home() { fresh(); mode = 'menu'; $('msg').textContent = ''; show(); }
+function list() {
+  if (g.m || g.dead) fresh();
+  $('ms').innerHTML = Core.MISSIONS.map((m, k) => `<button data-m="${k}"><b>${m.name}</b><span>${m.goal}</span><div class="st" role="img" aria-label="${mis[m.id] || 0} de 3 estrellas">${starRow(mis[m.id] || 0)}</div></button>`).join('');
+  $('msg').textContent = ''; mode = 'list'; show();
+}
+function brief(k) {
+  const m = Core.MISSIONS[k]; g = Core.newMission(k); bits = []; acc = 0; clearInput(); $('msg').textContent = ''; [cam.x, cam.y] = m.view;
+  $('bn').textContent = m.name; $('bg1').textContent = m.goal; $('bh').textContent = m.hint; mode = 'brief'; show();
+}
+function go() { audio(); mode = 'play'; show(); } // arranca la misión
+function retry() { const k = g.k; if (g.m) { brief(k); go(); } else start(); }
+function win() {
+  const m = g.m, n = g.won, left = Math.round(g.gas * 100); mode = 'over'; overAt = performance.now(); clearInput(); sfx.lap();
+  if (n > (mis[m.id] || 0)) { mis[m.id] = n; save('periapsis.misiones', JSON.stringify(mis)); }
+  $('why').textContent = '¡Misión cumplida!'; $('fst').innerHTML = starRow(n);
+  $('sum').textContent = `Te sobró ${left} % del gas. ` + (n < 3 ? `Con ${Math.round(m.stars[n - 1] * 100)} % sumás otra estrella.` : '');
+  finish(); 
+}
+function finish() { // qué botones van en la pantalla final
+  const w = !!g.won, m = !!g.m;
+  $('fst').hidden = !w; $('fin').hidden = m; $('bnext').hidden = !w || g.k + 1 >= Core.MISSIONS.length;
+  $('bagain').className = w && !$('bnext').hidden ? 'go alt' : 'go'; $('bout').textContent = m ? 'Misiones' : 'Inicio';
+  setTimeout(() => { if (mode === 'over') show(); }, 650);
+}
+function pause() { if (mode === 'play') { mode = 'pause'; clearInput(); show(); } }
+function resume() { if (mode === 'pause') { audio(); mode = 'play'; last = 0; show(); } }
+function clearInput() {  for (const k in inp) inp[k] = 0; document.querySelectorAll('#keys button').forEach(b => b.classList.remove('on', 'tip')); }
+function die() {
+  mode = 'over'; overAt = performance.now(); clearInput(); sfx.dead(); try { navigator.vibrate?.(120); } catch {}
+  const far = Math.floor(Core.dist(g) * 10) / 10, rec = !g.m && far > best; if (rec) { best = far; save('periapsis.al', best); }
+  if (g.deadKind !== 'lost') for (let i = 0; i < 46; i++) { const a = Math.random() * 6.28, v = 15 + Math.random() * 95; bits.push({ x: g.s.x, y: g.s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1.3, m: 1.3, r: 1 + Math.random() * 3, c: i % 3 ? HOT : INK }); }
+  $('why').textContent = g.deadKind === 'lost' ? 'Te perdiste en el espacio' : g.deadKind === 'hole' ? 'Te tragó un agujero negro' : 'Chocaste con ' + g.dead;
+  $('fin').innerHTML = ly(far);
+  const pl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+  $('sum').textContent = `${pl(g.passed, 'astro superado', 'astros superados')} y ${pl(g.laps, 'órbita', 'órbitas')}. ` + (rec ? '¡Récord nuevo!' : 'Récord: ' + num(best, 1) + ' años luz.');
+  if (g.m) $('sum').textContent = g.m.goal + '.';
+  finish(); $('msg').textContent = '';
+}
+
+/* ---- Controles ---- */
+function press(k, on, el) {
+  if (on && mode === 'menu') start(); else if (on && mode === 'brief') go();
+  if (on && mode !== 'play') return;
+  if (on) audio(); // iOS puede suspender el audio
+  inp[k] = on ? 1 : 0; (el || document.querySelector(`[data-k=${k}]`)).classList.toggle('on', !!on);
+}
+document.querySelectorAll('#keys button').forEach(b => {
+  b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} press(b.dataset.k, 1, b); });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, () => press(b.dataset.k, 0, b));
+});
+const KEY = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowUp: 'f', w: 'f', ArrowDown: 'b', s: 'b' };
+addEventListener('keydown', e => {
+  const k = KEY[e.key] || KEY[e.key.toLowerCase()];
+  if (k) { e.preventDefault(); if (!e.repeat) press(k, 1); return; }
+  if (e.key === 'Escape' || e.key === 'p') mode === 'pause' ? resume() : pause();
+  if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (mode === 'pause') resume(); else if (mode === 'menu') start(); else if (mode === 'brief') go(); else if (mode === 'over') $('bnext').hidden ? again() : next(); }
+});
+addEventListener('keyup', e => { const k = KEY[e.key] || KEY[e.key.toLowerCase()]; if (k) press(k, 0); });
+const late = () => performance.now() - overAt > 800;
+const again = () => { if (late()) retry(); }, next = () => { if (late()) brief(g.k + 1); };
+$('bgo').onclick = start; $('bmis').onclick = list; $('bback').onclick = home; $('bstart').onclick = go;
+$('ms').onclick = e => { const b = e.target.closest('button'); if (b) brief(+b.dataset.m); };
+$('bagain').onclick = again; $('bnext').onclick = next; $('bout').onclick = () => { if (late()) g.m ? list() : home(); };
+$('bres').onclick = resume; $('bretry').onclick = retry; $('bquit').onclick = () => g.m ? list() : home(); $('bpause').onclick = pause;
+const drawMute = () => { $('wave').style.display = mute ? 'none' : ''; $('bsnd').setAttribute('aria-label', mute ? 'Activar sonido' : 'Silenciar'); };
+$('bsnd').onclick = () => { mute = !mute; save('periapsis.mute', mute ? 1 : 0); drawMute(); }; drawMute();
+// Pantalla completa: los iPhone no la permiten en páginas web, ahí el botón no aparece.
+const root = document.documentElement, askFull = root.requestFullscreen || root.webkitRequestFullscreen;
+const isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
+$('bfull').hidden = !(askFull && (document.fullscreenEnabled || document.webkitFullscreenEnabled));
+const noFull = () => say('Este navegador no permite pantalla completa', true, 3);
+$('bfull').onclick = async () => {
+  if (!isFull()) setTimeout(() => isFull() || noFull(), 1500); // algunos navegadores ignoran el pedido sin avisar
+  try { await (isFull() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : askFull.call(root)); }
+  catch { noFull(); }
+};
+for (const n of ['fullscreenerror', 'webkitfullscreenerror']) document.addEventListener(n, noFull);
+for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => {
+  $('fpath').setAttribute('d', isFull() ? 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5' : 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5');
+  $('bfull').setAttribute('aria-label', isFull() ? 'Salir de pantalla completa' : 'Pantalla completa');
+});
+addEventListener('blur', pause); document.addEventListener('visibilitychange', () => document.hidden && pause());
+addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('touchmove', e => e.target.closest?.('#ms') || e.preventDefault(), { passive: false });
+
+/* ---- Dibujo ---- */
+const PAL = { rock: [['#e2714f', '#b34a3a', '#f3a277'], ['#5fa8a0', '#3b7d80', '#a6d6bf'], ['#d99a4a', '#a96a34', '#f2c983'], ['#c97b86', '#96505f', '#eeb0ac']],
+  gas: [['#e8b56a', '#c9803f', '#f7dca4'], ['#e59a86', '#bf6457', '#f8cdb4'], ['#8fbcb0', '#5c8f8c', '#cfe6d2'], ['#d8a7a0', '#a86a70', '#f3d6c4']],
+  moon: [['#d8ceb8', '#a89d8c', '#f2ead6']], ast: [['#a78f7c', '#7a6558', '#cdb7a0']] };
+const cache = new WeakMap();
+function sprite(b) { // cada astro se pinta una sola vez y después se copia
+  const q = 3, R = b.R, S = Math.ceil(R * 2 + 6), k = document.createElement('canvas'); k.width = k.height = S * q;
+  const x = k.getContext('2d'); x.scale(q, q); x.translate(S / 2, S / 2);
+  const P = PAL[b.kind] || PAL.rock, p = P[b.hue % P.length], rnd = n => { const v = Math.sin((b.id + n) * 9173.3) * 4375.5; return v - Math.floor(v); };
+  const disc = (X, Y, r, f) => { x.fillStyle = f; x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill(); };
+  if (b.kind === 'ast') { x.beginPath(); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, r = R * (.85 + rnd(i) * .28); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fillStyle = p[0]; x.fill(); x.clip(); }
+  else { disc(0, 0, R, p[0]); x.save(); x.beginPath(); x.arc(0, 0, R, 0, 7); x.clip(); }
+  if (b.kind === 'gas') for (let i = 0; i < 7; i++) {
+    const y = -R + (i + .3 + rnd(i) * .5) * R * 2 / 7, h = R * (.06 + rnd(i + 9) * .13);
+    x.fillStyle = i % 2 ? p[1] : p[2]; x.globalAlpha = .75; x.beginPath(); x.moveTo(-R, y); x.bezierCurveTo(-R / 3, y + h, R / 3, y - h, R, y); x.lineTo(R, y + h); x.bezierCurveTo(R / 3, y + h * .4, -R / 3, y + h * 2, -R, y + h); x.fill(); x.globalAlpha = 1;
+    if (i === 4) { x.fillStyle = p[1]; x.beginPath(); x.ellipse(-R * .25, y, R * .2, R * .1, 0, 0, 7); x.fill(); }
+  } else {
+    for (let i = 0; i < 6; i++) { const a = rnd(i) * 6.28, r = rnd(i + 7) * R * .8, s = R * (.1 + rnd(i + 3) * .2); if (b.kind === 'rock') { x.fillStyle = i % 2 ? p[1] : p[2]; x.globalAlpha = .7; x.beginPath(); x.ellipse(Math.cos(a) * r, Math.sin(a) * r, s * 1.9, s, rnd(i + 5) - .5, 0, 7); x.fill(); x.globalAlpha = 1; } else { disc(Math.cos(a) * r, Math.sin(a) * r, s, p[1]); } }
+    if (b.kind === 'rock') { x.fillStyle = '#fbeed3cc'; x.beginPath(); x.ellipse(0, -R, R * .5, R * .17, 0, 0, 7); x.fill(); }
+  }
+  x.fillStyle = '#0a1f2399'; x.beginPath(); x.rect(-S, -S, 2 * S, 2 * S); x.moveTo(R * .78, -R * .3); x.arc(-R * .3, -R * .3, R * 1.08, 0, 2 * Math.PI); x.fill('evenodd');
+  x.strokeStyle = p[2]; x.lineWidth = Math.max(1, R * .05); x.beginPath(); x.arc(0, 0, R - x.lineWidth / 2, 2.7, 5.1); x.stroke();
+  return { k, S };
+}
+const X = x => W / 2 + (x - cam.x) * z, Y = y => H / 2 - (y - cam.y) * z;
+const circ = (x, y, r) => { c.beginPath(); c.arc(x, y, Math.max(0, r), 0, 7); };
+function halo(b) { // borde del halo: ahí la gravedad iguala a un chorro
+  const r = Math.sqrt(b.gm / Core.JET) * z, x = X(b.x), y = Y(b.y); if (r < b.R * z * 1.15) return;
+  const col = b.kind === 'star' || b.kind === 'dwarf' ? '255,205,120' : b.kind === 'hole' ? '255,111,78' : '143,224,200';
+  const q = c.createRadialGradient(x, y, b.R * z * .8, x, y, r); q.addColorStop(0, `rgba(${col},.30)`); q.addColorStop(1, `rgba(${col},.05)`);
+  c.fillStyle = q; circ(x, y, r); c.fill(); c.strokeStyle = `rgba(${col},.28)`; c.lineWidth = 1; c.stroke();
+}
+function body(b, now) {
+  const x = X(b.x), y = Y(b.y), R = b.R * z;
+  if (y < -R * 3 || y > H + R * 3 || x < -R * 3 || x > W + R * 3) return;
+  if (b.kind === 'star' || b.kind === 'dwarf') {
+    const col = b.kind === 'dwarf' ? ['#ffffff', '#cfeee6'] : ['#ffe3a0', '#ffb454'];
+    if (b.kind === 'star') { c.fillStyle = '#ff8f4a'; c.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * 6.2832, r = R * (1.03 + .035 * Math.sin(a * 9 + now * (calm ? 0 : 1.3)) + .02 * Math.sin(a * 5 - now * (calm ? 0 : .9))); c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.fill(); }
+    c.fillStyle = col[1]; circ(x, y, R * .97); c.fill(); c.fillStyle = col[0]; circ(x - R * .08, y - R * .08, R * .76); c.fill();
+    if (b.kind === 'dwarf') { c.strokeStyle = '#ffffff88'; c.lineWidth = 1.5; for (const a of [0, 1.571]) { c.beginPath(); c.moveTo(x - Math.cos(a) * R * 3, y - Math.sin(a) * R * 3); c.lineTo(x + Math.cos(a) * R * 3, y + Math.sin(a) * R * 3); c.stroke(); } }
+    return;
+  }
+  if (b.kind === 'hole') {
+    c.save(); c.translate(x, y); c.rotate(-.35);
+    for (const [r, w, k] of [[3.3, 5, '#b8452f'], [2.6, 5, '#ff6f4e'], [2, 4, '#ffd08a']]) { c.strokeStyle = k; c.lineWidth = w * z; c.beginPath(); c.ellipse(0, 0, R * r, R * r * .34, 0, 0, 7); c.stroke(); }
+    c.fillStyle = '#050d0f'; circ(0, 0, R); c.fill(); c.strokeStyle = '#ffe3a0'; c.lineWidth = 2 * z; c.stroke();
+    c.strokeStyle = '#ffd08a'; c.lineWidth = 4 * z; c.beginPath(); c.ellipse(0, 0, R * 2, R * .68, 0, .25, 2.9); c.stroke(); c.restore(); return;
+  }
+  if (b.kind === 'sat' || b.kind === 'tank') {
+    c.save(); c.translate(x, y); c.scale(z, z); c.rotate(calm ? .5 : now * .6 + b.id * 6);
+    if (b.kind === 'sat') { c.fillStyle = '#5b8fb0'; c.fillRect(-13, -4, 9, 8); c.fillRect(4, -4, 9, 8); c.strokeStyle = BG; c.lineWidth = .8; c.beginPath(); c.moveTo(-8.5, -4); c.lineTo(-8.5, 4); c.moveTo(8.5, -4); c.lineTo(8.5, 4); c.stroke(); c.fillStyle = INK; c.fillRect(-4, -5, 8, 10); c.fillStyle = HOT; circ(0, 0, 2); c.fill(); }
+    else { c.strokeStyle = GAS; c.lineWidth = 1.5; c.setLineDash([4, 4]); circ(0, 0, 15); c.stroke(); c.setLineDash([]); c.fillStyle = GAS; c.beginPath(); c.roundRect(-5, -8, 10, 17, 4); c.fill(); c.fillStyle = INK; c.fillRect(-2, -11, 4, 3); c.fillStyle = '#3f9c88'; c.fillRect(-5, -1, 10, 3); }
+    c.restore(); return;
+  }
+  let s = cache.get(b); if (!s) cache.set(b, s = sprite(b));
+  const ring = front => { c.save(); c.translate(x, y); c.rotate(-.3); c.lineWidth = R * .16; c.strokeStyle = '#f7dca4b0'; c.beginPath(); c.ellipse(0, 0, R * 1.55, R * .4, 0, front ? 0 : Math.PI, front ? Math.PI : 6.2832); c.stroke(); c.restore(); };
+  if (b.ring) ring(false);
+  c.drawImage(s.k, x - s.S * z / 2, y - s.S * z / 2, s.S * z, s.S * z);
+  if (b.ring) ring(true);
+}
+function ship() {
+  const x = X(g.s.x), y = Y(g.s.y);
+  c.save(); c.translate(x, y); c.rotate(Math.atan2(g.hx, g.hy)); c.scale(z * 1.15, z * 1.15);
+  c.fillStyle = HOT; c.beginPath(); c.moveTo(-3, 1); c.lineTo(-8, 9); c.lineTo(-3, 7); c.moveTo(3, 1); c.lineTo(8, 9); c.lineTo(3, 7); c.fill();
+  c.fillStyle = INK; c.beginPath(); c.moveTo(0, -12); c.bezierCurveTo(6, -6, 5, 3, 3.5, 8); c.lineTo(-3.5, 8); c.bezierCurveTo(-5, 3, -6, -6, 0, -12); c.fill();
+  c.fillStyle = '#c9b896'; c.beginPath(); c.moveTo(0, -12); c.bezierCurveTo(6, -6, 5, 3, 3.5, 8); c.lineTo(1, 8); c.bezierCurveTo(3, 1, 3, -6, 0, -12); c.fill();
+  c.fillStyle = '#2f7f86'; circ(0, -3, 2.3); c.fill(); c.restore();
+}
+function puff(ux, uy, f) { // el gas sale para el lado contrario al empuje; f = intensidad
+  if (Math.random() > .25 + f) return;
+  const a = (Math.random() - .5) * .5, cx = ux * Math.cos(a) - uy * Math.sin(a), cy = ux * Math.sin(a) + uy * Math.cos(a), v = (110 + Math.random() * 60) * (.45 + .55 * f);
+  bits.push({ x: g.s.x + ux * 8, y: g.s.y + uy * 8, vx: g.s.vx + cx * v, vy: g.s.vy + cy * v, l: .4, m: .4, r: (1.5 + Math.random() * 2) * (.5 + .6 * f), c: '#e9f7ef' });
+}
+function draw(now) {
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = BG; c.fillRect(0, 0, W, H);
+  for (const s of stars) { const m = (v, n) => (v % n + n) % n; c.globalAlpha = .25 + s.d * 2.2; c.fillStyle = INK; c.fillRect(m(s.x * W - cam.x * z * s.d, W), m(s.y * H + cam.y * z * s.d, H), s.r, s.r); }
+  c.globalAlpha = 1;
+  c.setLineDash([3, 12]); c.strokeStyle = '#ff6f4e88'; c.lineWidth = 2; // bordes del corredor
+  if (!g.m) for (const x of [-Core.LANE, Core.LANE]) { c.beginPath(); c.moveTo(X(x), 0); c.lineTo(X(x), H); c.stroke(); }
+  if (!g.m) { c.beginPath(); c.moveTo(0, Y(g.top - Core.BACK)); c.lineTo(W, Y(g.top - Core.BACK)); c.stroke(); }
+  c.setLineDash([]);
+
+  for (const b of g.bodies) if (b.gm && b.kind !== 'moon') halo(b);
+  if (g.m) for (const k of g.m.marks) { // objetivos de la misión
+    const o = k.body ? g.systems[k.sys].bodies[k.body] : g.systems[k.sys], x = X(o.x), y = Y(o.y);
+    if (k.r2) { c.strokeStyle = '#f2c98326'; c.lineWidth = (k.r2 - k.r) * z; circ(x, y, (k.r + k.r2) / 2 * z); c.stroke(); }
+    c.strokeStyle = '#f2c983'; c.lineWidth = 2; c.setLineDash([7, 7]); for (const q of [k.r, k.r2]) if (q) { circ(x, y, q * z); c.stroke(); } c.setLineDash([]);
+  }
+  const d = g.dom; // vuelta en curso
+  if (mode !== 'menu' && d.i && (!g.m || g.systems[g.m.lap - 1] === d && !(g.m.dir * d.turn < 0)) && Math.abs(d.turn) > .5) {
+    const r = (d.R + 14) * z, end = -g.ang, st = end + d.turn; c.lineWidth = 4; c.lineCap = 'round'; c.strokeStyle = '#8fe0c833'; circ(X(d.x), Y(d.y), r); c.stroke();
+    c.strokeStyle = GAS; c.beginPath(); c.arc(X(d.x), Y(d.y), r, st, end, d.turn > 0); c.stroke(); c.lineCap = 'butt';
+  }
+  for (const b of g.bodies) body(b, now);
+  if (!g.dead) {
+    const p = Core.predict(g, g.m ? 12 : 5.5), n = p.pts.length / 2; c.fillStyle = p.hit ? HOT : INK;
+    for (let i = 0; i < n; i++) { c.globalAlpha = .95 - .75 * i / (g.m ? 120 : 55); circ(X(p.pts[2 * i]), Y(p.pts[2 * i + 1]), 1.9); c.fill(); }
+    c.globalAlpha = 1;
+    if (p.hit) { const x = X(p.hit[0]), y = Y(p.hit[1]); c.strokeStyle = HOT; c.lineWidth = 3; c.beginPath(); c.moveTo(x - 6, y - 6); c.lineTo(x + 6, y + 6); c.moveTo(x + 6, y - 6); c.lineTo(x - 6, y + 6); c.stroke(); }
+  }
+  for (const b of bits) { c.globalAlpha = Math.max(0, b.l / b.m) * .8; c.fillStyle = b.c; circ(X(b.x), Y(b.y), b.r * z * (1.6 - .6 * b.l / b.m)); c.fill(); }
+  c.globalAlpha = 1;
+  if (!g.dead) {
+    ship();
+    const x = X(g.s.x), y = Y(g.s.y); // flecha si la nave quedó fuera de la vista
+    if (x < 0 || x > W || y < 0 || y > H) { const u = Math.max(18, Math.min(W - 18, x)), v = Math.max(18, Math.min(H - 18, y)); c.save(); c.translate(u, v); c.rotate(Math.atan2(y - v, x - u)); c.fillStyle = HOT; c.beginPath(); c.moveTo(12, 0); c.lineTo(-7, -9); c.lineTo(-7, 9); c.fill(); c.restore(); }
+  }
+}
+
+function frame(ms) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, last ? (ms - last) / 1000 : 0); last = ms;
+  if (mode === 'play' || mode === 'menu') {
+    acc += dt;
+    while (acc >= Core.DT && !g.dead && !g.won) { Core.tick(g, inp); acc -= Core.DT; }
+    if (mode === 'menu' && g.dead) fresh();
+    for (const [t, k] of g.ev.splice(0)) if (mode === 'play') { sfx[k](); if (t) say(t); }
+    if (mode === 'play') {
+      const p = [g.hx, g.hy];
+      if (g.jf) { const q = Math.sign(g.jf); puff(-p[0] * q, -p[1] * q, Math.abs(g.jf)); }
+      if (g.jl) { const q = Math.sign(g.jl); puff(p[1] * q, -p[0] * q, Math.abs(g.jl)); }
+      const tip = Core.tip(g); for (const [id, t] of [['kb', 'brake'], ['kl', 'l'], ['kr', 'r']]) $(id).classList.toggle('tip', tip === t);
+      if (g.lost) say((g.m ? 'Te alejás demasiado: volvé en ' : Math.abs(g.s.x) > Core.LANE ? `Volvé hacia la ${g.s.x > 0 ? 'izquierda' : 'derecha'} de la pantalla: ` : 'Volvé hacia arriba: ') + Math.ceil(Core.LOST - g.lost), true, .2);
+      else if (tip === 'l' || tip === 'r') say(`Vas a chocar: empujá con ${tip === 'l' ? '◀' : '▶'}`, true, .3);
+      else if (tip === 'brake' && g.gas > 0) say('Frená ahora para entrar en órbita', false, .3);
+      else if (tip === 'wait' && msgT < .3) say('¡En órbita! Soltá todo y esperá la vuelta', false, .3);
+      else if (g.gas <= 0 && (inp.l || inp.r || inp.f || inp.b)) say(g.m ? 'Sin gas' : 'Sin gas: completá una vuelta', true, .6);
+      else if (g.hold > .1) say('Mantené así…', false, .2);
+      if (g.dead) die(); else if (g.won) win();
+    }
+  }
+  if (hiss) hiss.gain.setTargetAtTime(mode === 'play' && !mute && (g.jf || g.jl) ? .02 + .08 * Math.max(Math.abs(g.jf), Math.abs(g.jl)) : 0, au.currentTime, .03);
+  if (mode !== 'pause') { for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.l -= dt; } bits = bits.filter(b => b.l > 0); }
+  if (msgT > 0 && mode !== 'pause' && (msgT -= dt) <= 0) $('msg').textContent = '';
+  // Cámara: mira hacia adelante; si estás en órbita cerrada, encuadra el astro.
+  const el = Core.elements(g), bound = el.E < 0 && el.r < 260, d = g.dom;
+  const tx = mode === 'menu' ? 0 : bound ? d.x * .65 + g.s.x * .35 : g.s.x * .8 + d.x * .2;
+  const ty = mode === 'menu' ? 0 : (bound ? d.y * .65 + g.s.y * .35 + 110 : g.s.y + 130);
+  if (g.m) { const [vx, vy, vw, vh] = g.m.view; z = Math.min(W / vw, H / vh); cam.x = vx; cam.y = vy; } else z = Math.max(.55, Math.min(W / 430, H / 620));
+  const k = g.m ? 0 : 1 - Math.exp(-dt * 2.6); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
+  $('score').style.display = g.m ? 'none' : ''; $('score').innerHTML = ly(Math.floor(Core.dist(g) * 10) / 10); $('gas').style.transform = `scaleX(${g.gas})`; $('tank').className = g.gas < .25 ? 'low' : '';
+  const alt = el.r - d.R, low = el.low - d.R;
+  $('read').innerHTML = (g.m ? `<b style="color:${INK};font-size:16px">${g.m.goal}</b><br>` : '')
+    + `<div class="v">${num(Core.inC(Math.hypot(g.s.vx, g.s.vy)), 1)} c <small>velocidad</small></div>Escape: ${num(Core.inC(el.vesc), 1)} c (${el.E < 0 ? 'en órbita' : 'de paso'})`
+    + `<br>Altura: ${num(alt)}${el.out ? '' : `, <span class="${low < Core.SHIP ? 'bad' : ''}">mínima ${num(low)}</span>`}`
+    + (g.m && g.m.id === 'circular' ? `<br>e = ${num(el.e, 2)}` : '');
+  draw(ms / 1000);
+}
+fresh(); show(); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
