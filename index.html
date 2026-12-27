@@ -418,7 +418,7 @@ const sfx = { pass: () => tone(520), tank: () => { tone(620); tone(830, .08); },
 function say(t, bad, secs = 1.8) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; msgT = secs; }
 function show() {
   $('menu').hidden = mode !== 'menu'; $('over').hidden = mode !== 'over'; $('paused').hidden = mode !== 'pause'; $('list').hidden = mode !== 'list'; $('brief').hidden = mode !== 'brief';
-  $('hud').hidden = mode === 'list'; $('info').style.visibility = mode === 'menu' ? 'hidden' : ''; $('bpause').style.visibility = mode === 'play' ? '' : 'hidden';
+  $('hud').hidden = mode === 'list'; $('info').style.visibility = mode === 'menu' || mode === 'over' ? 'hidden' : ''; $('bpause').style.visibility = mode === 'play' ? '' : 'hidden';
 }
 function fresh() { g = Core.newGame(Math.random() * 2 ** 31 | 0); cam.x = 0; cam.y = 0; bits = []; acc = 0; clearInput(); }
 function start() { audio(); if (g.m || mode !== 'menu') fresh(); mode = 'play'; show(); say('Acelerá cuando la nave apunte hacia arriba', false, 4); }
@@ -450,9 +450,14 @@ function finish() { // qué botones van en la pantalla final
 function pause() { if (mode === 'play') { mode = 'pause'; clearInput(); show(); } }
 function resume() { if (mode === 'pause') { audio(); mode = 'play'; last = 0; show(); } }
 function clearInput() {  for (const k in inp) inp[k] = 0; document.querySelectorAll('#keys button').forEach(b => b.classList.remove('on', 'tip')); }
+const reached = () => Math.floor(Core.dist(g) * 10) / 10;
+function record() { // guarda la distancia si es récord; también al salir o reiniciar desde la pausa
+  const far = reached(); if (g.m || far <= best) return false;
+  best = far; save('periapsis.al', best); return true;
+}
 function die() {
   mode = 'over'; overAt = performance.now(); clearInput(); sfx.dead(); try { navigator.vibrate?.(120); } catch {}
-  const far = Math.floor(Core.dist(g) * 10) / 10, rec = !g.m && far > best; if (rec) { best = far; save('periapsis.al', best); }
+  const far = reached(), rec = record();
   if (g.deadKind !== 'lost') for (let i = 0; i < 46; i++) { const a = Math.random() * 6.28, v = 15 + Math.random() * 95; bits.push({ x: g.s.x, y: g.s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1.3, m: 1.3, r: 1 + Math.random() * 3, c: i % 3 ? HOT : INK }); }
   $('why').textContent = g.deadKind === 'lost' ? 'Te perdiste en el espacio' : g.deadKind === 'hole' ? 'Te tragó un agujero negro' : 'Chocaste con ' + g.dead;
   $('fin').innerHTML = ly(far);
@@ -486,7 +491,7 @@ const again = () => { if (late()) retry(); }, next = () => { if (late()) brief(g
 $('bgo').onclick = start; $('bmis').onclick = list; $('bback').onclick = home; $('bstart').onclick = go;
 $('ms').onclick = e => { const b = e.target.closest('button'); if (b) brief(+b.dataset.m); };
 $('bagain').onclick = again; $('bnext').onclick = next; $('bout').onclick = () => { if (late()) g.m ? list() : home(); };
-$('bres').onclick = resume; $('bretry').onclick = retry; $('bquit').onclick = () => g.m ? list() : home(); $('bpause').onclick = pause;
+$('bres').onclick = resume; $('bretry').onclick = () => { record(); retry(); }; $('bquit').onclick = () => { record(); g.m ? list() : home(); }; $('bpause').onclick = pause;
 const drawMute = () => { $('wave').style.display = mute ? 'none' : ''; $('bsnd').setAttribute('aria-label', mute ? 'Activar sonido' : 'Silenciar'); };
 $('bsnd').onclick = () => { mute = !mute; save('periapsis.mute', mute ? 1 : 0); drawMute(); }; drawMute();
 // Pantalla completa: los iPhone no la permiten en páginas web, ahí el botón no aparece.
