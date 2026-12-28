@@ -6,6 +6,22 @@
 <meta name="claude:search" content="Orbital: a one-screen arcade space game for phones, in Spanish. The player steers a tiny ship with four compressed-gas jets past planets, moons, stars and black holes under Newtonian gravity, closing orbits to refuel, in an endless mode or ten short orbital missions rated with stars. Retro travel-poster look in deep petrol, cream and coral. Orbital mechanics, gravity slingshot, Flappy Bird style endless game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&family=Righteous&display=swap">
+<meta name="description" content="Viajá entre planetas, lunas y estrellas usando su gravedad. Un juego simple para el teléfono.">
+<meta name="theme-color" content="#0f2b30">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://franaln.github.io/orbital/">
+<meta property="og:title" content="Orbital">
+<meta property="og:description" content="Viajá entre planetas, lunas y estrellas usando su gravedad. Un juego simple para el teléfono.">
+<meta property="og:image" content="https://franaln.github.io/orbital/img/vista.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Orbital">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icono-192.png">
+<link rel="apple-touch-icon" href="img/icono-180.png">
 <style>
 :root{color-scheme:dark;--bg:#0f2b30;--deep:#0a1f23;--ink:#fbeed3;--dim:#a9c0b8;--hot:#ff6f4e;--gas:#8fe0c8}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -384,7 +400,7 @@ const Core = (() => {
     if (low < d.R + 18 && tp > .5 && q.r < 330) return (d.x - s.x) * s.vy - (d.y - s.y) * s.vx > 0 ? 'l' : 'r'; // astro a la derecha: empujar a la izquierda
     return low > d.R + 12 && low < 150 && q.r < 200 && tp < .5 && tp > -1.2 ? 'brake' : null;
   }
-  return { hard, dist, inC, tip, throttle, newGame, newMission, MISSIONS, starsFor, tick, predict, elements, place, step, kepler, orbit, mass, gravity, DT, JET, LANE, BACK, LOST, SHIP };
+  return { hard, dist, inC, tip, throttle, newGame, newMission, MISSIONS, starsFor, tick, predict, elements, place, step, kepler, orbit, mass, gravity, DT, JET, LANE, BACK, LOST, SHIP, LY };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 </script>
@@ -438,7 +454,7 @@ function show() {
   $('menu').hidden = mode !== 'menu'; $('over').hidden = mode !== 'over'; $('paused').hidden = mode !== 'pause'; $('list').hidden = mode !== 'list'; $('brief').hidden = mode !== 'brief';
   $('hud').hidden = mode === 'list'; $('info').style.visibility = mode === 'menu' || mode === 'over' ? 'hidden' : ''; $('bpause').style.visibility = mode === 'play' ? '' : 'hidden';
 }
-function fresh() { g = Core.newGame(Math.random() * 2 ** 31 | 0); cam.x = 0; cam.y = 0; bits = []; acc = 0; clearInput(); }
+function fresh() { g = Core.newGame(Math.random() * 2 ** 31 | 0); g.mark = best; cam.x = 0; cam.y = 0; bits = []; acc = 0; clearInput(); }
 function start() { audio(); if (g.m || mode !== 'menu') fresh(); mode = 'play'; show(); say('Acelerá cuando la nave apunte hacia arriba', false, 4); }
 function home() { fresh(); mode = 'menu'; $('msg').textContent = ''; show(); }
 function list() {
@@ -469,6 +485,7 @@ function pause() { if (mode === 'play') { mode = 'pause'; clearInput(); show(); 
 function resume() { if (mode === 'pause') { audio(); mode = 'play'; last = 0; show(); } }
 function clearInput() {  for (const k in inp) inp[k] = 0; document.querySelectorAll('#keys button').forEach(b => b.classList.remove('on', 'tip')); }
 const reached = () => Math.floor(Core.dist(g) * 10) / 10;
+const markY = () => (g.mark + .1) * Core.LY + 90; // recién ahí el número en pantalla lo supera
 function record() { // guarda la distancia si es récord; también al salir o reiniciar desde la pausa
   const far = reached(); if (g.m || far <= best) return false;
   best = far; save('periapsis.al', best); return true;
@@ -515,7 +532,8 @@ $('bsnd').onclick = () => { mute = !mute; save('periapsis.mute', mute ? 1 : 0); 
 // Pantalla completa: los iPhone no la permiten en páginas web, ahí el botón no aparece.
 const root = document.documentElement, askFull = root.requestFullscreen || root.webkitRequestFullscreen;
 const isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
-$('bfull').hidden = !(askFull && (document.fullscreenEnabled || document.webkitFullscreenEnabled));
+const installed = matchMedia('(display-mode: fullscreen)').matches; // abierta como app ya ocupa toda la pantalla
+$('bfull').hidden = !(!installed && askFull && (document.fullscreenEnabled || document.webkitFullscreenEnabled));
 const noFull = () => say('Este navegador no permite pantalla completa', true, 3);
 $('bfull').onclick = async () => {
   if (!isFull()) setTimeout(() => isFull() || noFull(), 1500); // algunos navegadores ignoran el pedido sin avisar
@@ -612,6 +630,13 @@ function draw(now) {
   if (!g.m) for (const x of [-Core.LANE, Core.LANE]) { c.beginPath(); c.moveTo(X(x), 0); c.lineTo(X(x), H); c.stroke(); }
   if (!g.m) { c.beginPath(); c.moveTo(0, Y(g.top - Core.BACK)); c.lineTo(W, Y(g.top - Core.BACK)); c.stroke(); }
   c.setLineDash([]);
+  if (g.mark && mode !== 'menu') { // hasta dónde llegaste en tu mejor viaje
+    const y = Y(markY());
+    if (y > -20 && y < H + 20) {
+      c.globalAlpha = g.beat ? .6 : 1; c.strokeStyle = c.fillStyle = '#f2c983'; c.lineWidth = 2; c.setLineDash([12, 8]); c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); c.setLineDash([]);
+      c.font = '700 14px Barlow, system-ui, sans-serif'; c.textAlign = 'right'; c.fillText(g.beat ? '¡Récord superado!' : `Tu récord: ${num(g.mark, 1)}`, W - 12, y - 7); c.globalAlpha = 1;
+    }
+  }
 
   for (const b of g.bodies) if (b.gm && b.kind !== 'moon') halo(b);
   if (g.m) for (const k of g.m.marks) { // objetivos de la misión
@@ -652,6 +677,10 @@ function frame(ms) {
     while (acc >= Core.DT && !g.dead && !g.won) { Core.tick(g, inp); acc -= Core.DT; }
     if (mode === 'menu' && g.dead) fresh();
     for (const [t, k] of g.ev.splice(0)) if (mode === 'play') { sfx[k](); if (t) say(t); }
+    if (mode === 'play' && g.mark && !g.beat && g.top >= markY()) {
+      g.beat = true; sfx.lap(); say('¡Superaste tu récord!', false, 2.5);
+      for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 110; bits.push({ x: g.s.x, y: g.s.y, vx: g.s.vx + Math.cos(a) * v, vy: g.s.vy + Math.sin(a) * v, l: 1.1, m: 1.1, r: 1.5 + Math.random() * 2, c: ['#f2c983', GAS, INK][i % 3] }); }
+    }
     if (mode === 'play') {
       const p = [g.hx, g.hy];
       if (g.jf) { const q = Math.sign(g.jf); puff(-p[0] * q, -p[1] * q, Math.abs(g.jf)); }
@@ -684,6 +713,7 @@ function frame(ms) {
   draw(ms / 1000);
 }
 fresh(); show(); requestAnimationFrame(frame);
+if (/github\.io$|^localhost$/.test(location.hostname)) navigator.serviceWorker?.register('sw.js').catch(() => {}); // para jugar sin internet
 }
 </script>
 </body>
