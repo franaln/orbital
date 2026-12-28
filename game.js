@@ -51,6 +51,17 @@ const sfx = { found: () => { tone(587, 0, .3, 'sine', .1); tone(880, .12, .45, '
 
 /* ---- Estado ---- */
 function say(t, bad, secs = 1.8) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; msgT = secs; }
+// Consejos: cada uno sale cuando sirve, una vez por viaje, y deja de salir después de tres viajes.
+let seen = {}; try { seen = JSON.parse(load('periapsis.consejos')) || {}; } catch {}
+const TIPS = [
+  ['mantener', 'Mantené apretado para empujar más fuerte', () => true],
+  ['puntos', 'Los puntos muestran hacia dónde vas a ir', () => true],
+  ['vuelta', 'Una vuelta completa a un astro llena el gas', () => !g.m && !g.laps && g.gas < .6],
+  ['aro', 'Dentro del aro, la gravedad le gana a tus chorros', () => !g.m && g.dom.i && Math.hypot(g.s.x - g.dom.x, g.s.y - g.dom.y) < Math.sqrt(g.dom.gm / Core.JET)]];
+function teach() {
+  g.told ??= {}; const t = TIPS.find(([id, , when]) => !g.told[id] && !(seen[id] >= 3) && when()); if (!t) return;
+  g.told[t[0]] = true; seen[t[0]] = (seen[t[0]] || 0) + 1; save('periapsis.consejos', JSON.stringify(seen)); say(t[1], false, 3.2);
+}
 function show() {
   const h = H; $('pad').hidden = mode === 'menu' || mode === 'list'; size(); // los controles aparecen recién al arrancar
   if (mode === 'play') cam.y += (h - H) / 2 / z; // al achicarse la vista, el planeta no salta
@@ -87,7 +98,7 @@ function finish() { // qué botones van en la pantalla final
 }
 function pause() { if (mode === 'play') { mode = 'pause'; $('bquit').textContent = g.m ? 'Misiones' : 'Inicio'; clearInput(); show(); } }
 function resume() { if (mode === 'pause') { audio(); mode = 'play'; last = 0; show(); } }
-function clearInput() {  for (const k in inp) inp[k] = 0; document.querySelectorAll('#keys button').forEach(b => b.classList.remove('on', 'tip')); }
+function clearInput() {  for (const k in inp) inp[k] = 0; document.querySelectorAll('#keys button').forEach(b => b.classList.remove('on')); }
 const found = () => `${g.found} <small>${g.found === 1 ? 'astro descubierto' : 'astros descubiertos'}</small>`;
 const reached = () => Math.floor(Core.dist(g) * 10) / 10;
 const markY = () => (g.mark + .1) * Core.LY + 90; // recién ahí el número en pantalla lo supera
@@ -353,10 +364,10 @@ function paint() { // el fondo tiñe también la parte de abajo y los botones
 function compass() { // mundo libre: hacia dónde queda la Tierra, cuando no se ve
   const b = g.home.bodies[0], x = X(b.x), y = Y(b.y), r = b.R * z; if (x > -r && x < W + r && y > -r && y < H + r) return;
   const x0 = 34, y0 = 176, x1 = W - 34, y1 = H - 40, mx = W / 2, my = (y0 + y1) / 2, dx = x - mx, dy = y - my, k = Math.min((x1 - mx) / Math.abs(dx || 1e-9), (y1 - my) / Math.abs(dy || 1e-9)), a = Math.atan2(dy, dx);
-  let s = cache.get(b); if (!s) cache.set(b, s = sprite(b)); const S = s.S * 11 / b.R;
-  c.save(); c.translate(mx + dx * k, my + dy * k); c.fillStyle = `rgba(${sky().map(v => Math.round(v * .6))},.7)`; circ(0, 0, 32); c.fill(); c.drawImage(s.k, -S / 2, -S / 2, S, S);
-  c.font = '700 12px Barlow, system-ui, sans-serif'; c.textAlign = 'center'; c.fillStyle = INK; c.fillText(num(Core.dist(g), 1), 0, Math.sin(a) > .5 ? -15 : 24);
-  c.rotate(a); c.beginPath(); c.moveTo(25, 0); c.lineTo(16, -6); c.lineTo(16, 6); c.fill(); c.restore();
+  let s = cache.get(b); if (!s) cache.set(b, s = sprite(b)); const S = s.S * 7 / b.R;
+  c.save(); c.translate(mx + dx * k, my + dy * k); c.fillStyle = `rgba(${sky().map(v => Math.round(v * .6))},.7)`; circ(0, 0, 25); c.fill(); c.drawImage(s.k, -S / 2, -S / 2, S, S);
+  c.font = '700 12px Barlow, system-ui, sans-serif'; c.textAlign = 'center'; c.fillStyle = INK; c.fillText(num(Core.dist(g), 1), 0, Math.sin(a) > .5 ? -10 : 19);
+  c.rotate(a); c.beginPath(); c.moveTo(19, 0); c.lineTo(11, -5); c.lineTo(11, 5); c.fill(); c.restore();
 }
 function draw(now) {
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = paint(); c.fillRect(0, 0, W, H);
@@ -434,13 +445,14 @@ function frame(ms) {
       const p = [g.hx, g.hy];
       if (g.jf) { const q = Math.sign(g.jf); puff(-p[0] * q, -p[1] * q, Math.abs(g.jf)); }
       if (g.jl) { const q = Math.sign(g.jl); puff(p[1] * q, -p[0] * q, Math.abs(g.jl)); }
-      const tip = Core.tip(g); for (const [id, t] of [['kb', 'brake'], ['kl', 'l'], ['kr', 'r']]) $(id).classList.toggle('tip', tip === t);
+      const tip = Core.tip(g);
       if (g.lost) say((g.m ? 'Te alejás demasiado: volvé en ' : Math.abs(g.s.x) > Core.LANE ? `Volvé hacia la ${g.s.x > 0 ? 'izquierda' : 'derecha'} de la pantalla: ` : 'Volvé hacia arriba: ') + Math.ceil(Core.LOST - g.lost), true, .2);
       else if (tip === 'l' || tip === 'r') say(`Vas a chocar: empujá con ${tip === 'l' ? '◀' : '▶'}`, true, .3);
       else if (tip === 'brake' && g.gas > 0) say('Frená ahora para entrar en órbita', false, .3);
       else if (tip === 'wait' && msgT < .3) say('¡En órbita! Soltá todo y esperá la vuelta', false, .3);
       else if (g.gas <= 0 && (inp.l || inp.r || inp.f || inp.b)) say(g.m ? 'Sin gas' : g.open ? 'Sin gas: vas a la deriva' : 'Sin gas: completá una vuelta', true, .6);
       else if (g.hold > .1) say('Mantené así…', false, .2);
+      else if (!tip && msgT <= 0) teach();
       if (g.dead) die(); else if (g.won) win();
     }
   }
