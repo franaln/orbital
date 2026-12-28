@@ -4,7 +4,9 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const load = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const num = (n, d = 0) => n.toFixed(d); // con punto decimal
-const ly = n => `${num(n, 1)} <small>años luz</small>`;
+// Textos: txt tiene los del idioma elegido. La primera vez se usa el del teléfono.
+let lang = load('periapsis.idioma') || (/^es/i.test(navigator.language) ? 'es' : 'en'), txt = TEXT[lang] || TEXT.en;
+const ly = n => `${num(n, 1)} <small>${txt.lightYears}</small>`;
 const INK = '#fbeed3', BG = '#1f242f', HOT = '#ff6f4e', GAS = '#8fe0c8';
 let W = 1, H = 1, z = 1, dpr = 1, g, mode = 'menu', cam = { x: 0, y: 0 }, bits = [], eggs = [], waves = [], acc = 0, last = 0, msgT = 0, overAt = 0;
 let best = +load('periapsis.al') || 0, mute = load('periapsis.mute') === '1';
@@ -54,52 +56,52 @@ function say(t, bad, secs = 1.8) { $('msg').textContent = t; $('msg').className 
 // Consejos: cada uno sale cuando sirve, una vez por viaje, y deja de salir después de tres viajes.
 let seen = {}; try { seen = JSON.parse(load('periapsis.consejos')) || {}; } catch {}
 const TIPS = [
-  ['mantener', 'Mantené apretado para empujar más fuerte', () => true],
-  ['puntos', 'Los puntos muestran hacia dónde vas a ir', () => true],
-  ['vuelta', 'Una vuelta completa a un astro llena el gas', () => !g.m && !g.laps && g.gas < .6],
-  ['aro', 'Dentro del aro, la gravedad le gana a tus chorros', () => !g.m && g.dom.i && Math.hypot(g.s.x - g.dom.x, g.s.y - g.dom.y) < Math.sqrt(g.dom.gm / Core.JET)]];
+  ['mantener', () => true],
+  ['puntos', () => true],
+  ['vuelta', () => !g.m && !g.laps && g.gas < .6],
+  ['aro', () => !g.m && g.dom.i && Math.hypot(g.s.x - g.dom.x, g.s.y - g.dom.y) < Math.sqrt(g.dom.gm / Core.JET)]];
 function teach() {
-  g.told ??= {}; const t = TIPS.find(([id, , when]) => !g.told[id] && !(seen[id] >= 3) && when()); if (!t) return;
-  g.told[t[0]] = true; seen[t[0]] = (seen[t[0]] || 0) + 1; save('periapsis.consejos', JSON.stringify(seen)); say(t[1], false, 3.2);
+  g.told ??= {}; const t = TIPS.find(([id, when]) => !g.told[id] && !(seen[id] >= 3) && when()); if (!t) return;
+  g.told[t[0]] = true; seen[t[0]] = (seen[t[0]] || 0) + 1; save('periapsis.consejos', JSON.stringify(seen)); say(txt.tip[t[0]], false, 3.2);
 }
 function show() {
   const h = H; $('pad').hidden = mode === 'menu' || mode === 'list'; size(); // los controles aparecen recién al arrancar
   if (mode === 'play') cam.y += (h - H) / 2 / z; // al achicarse la vista, el planeta no salta
   $('menu').hidden = mode !== 'menu'; $('over').hidden = mode !== 'over'; $('paused').hidden = mode !== 'pause'; $('list').hidden = mode !== 'list'; $('brief').hidden = mode !== 'brief';
-  $('hud').hidden = mode === 'list'; $('info').style.visibility = mode === 'menu' || mode === 'over' ? 'hidden' : ''; $('bpause').style.visibility = mode === 'play' ? '' : 'hidden';
+  $('hud').hidden = mode === 'list'; $('info').style.visibility = mode === 'menu' || mode === 'over' ? 'hidden' : ''; $('bpause').style.visibility = mode === 'play' ? '' : 'hidden'; $('blang').hidden = mode !== 'menu';
 }
 function fresh(open) { g = Core[open ? 'newFree' : 'newGame'](Math.random() * 2 ** 31 | 0); g.mark = open ? 0 : best; cam.x = 0; cam.y = 0; bits = []; eggs = []; waves = []; acc = 0; clearInput(); }
-function start() { audio(); if (g.m || mode !== 'menu') fresh(); mode = 'play'; show(); say('Acelerá cuando la nave apunte hacia arriba', false, 4); }
-function roam() { audio(); fresh(true); mode = 'play'; show(); say('Paseá hacia donde quieras', false, 4); } // mundo libre
+function start() { audio(); if (g.m || mode !== 'menu') fresh(); mode = 'play'; show(); say(txt.msg.launch, false, 4); }
+function roam() { audio(); fresh(true); mode = 'play'; show(); say(txt.msg.roam, false, 4); } // mundo libre
 function home() { fresh(); mode = 'menu'; $('msg').textContent = ''; show(); }
 function list() {
   if (g.m || g.dead) fresh();
-  $('ms').innerHTML = Core.MISSIONS.map((m, k) => `<button data-m="${k}"><b>${m.name}</b><span>${m.goal}</span><div class="st" role="img" aria-label="${mis[m.id] || 0} de 3 estrellas">${starRow(mis[m.id] || 0)}</div></button>`).join('');
+  $('ms').innerHTML = Core.MISSIONS.map((m, k) => `<button data-m="${k}"><b>${txt.mission[m.id].name}</b><span>${txt.mission[m.id].goal}</span><div class="st" role="img" aria-label="${txt.over.stars(mis[m.id] || 0)}">${starRow(mis[m.id] || 0)}</div></button>`).join('');
   $('msg').textContent = ''; mode = 'list'; show();
 }
 function brief(k) {
   const m = Core.MISSIONS[k]; g = Core.newMission(k); bits = []; eggs = []; waves = []; acc = 0; clearInput(); $('msg').textContent = ''; [cam.x, cam.y] = m.view;
-  $('bn').textContent = m.name; $('bg1').textContent = m.goal; $('bh').textContent = m.hint; mode = 'brief'; show();
+  const q = txt.mission[m.id]; $('bn').textContent = q.name; $('bg1').textContent = q.goal; $('bh').textContent = q.hint; mode = 'brief'; show();
 }
 function go() { audio(); mode = 'play'; show(); } // arranca la misión
 function retry() { const k = g.k; if (g.m) { brief(k); go(); } else if (g.open) roam(); else start(); }
 function win() {
   const m = g.m, n = g.won, left = Math.round(g.gas * 100); mode = 'over'; overAt = performance.now(); clearInput(); m.id === 'soles' ? chirp() : sfx.lap();
   if (n > (mis[m.id] || 0)) { mis[m.id] = n; save('periapsis.misiones', JSON.stringify(mis)); }
-  $('why').textContent = '¡Misión cumplida!'; $('fst').innerHTML = starRow(n);
-  $('sum').textContent = `Te sobró ${left} % del gas. ` + (n < 3 ? `Con ${Math.round(m.stars[n - 1] * 100)} % sumás otra estrella.` : '') + (m.id === 'soles' ? '\nOnda gravitatoria detectada.' : '');
+  $('why').textContent = txt.over.won; $('fst').innerHTML = starRow(n);
+  $('sum').textContent = txt.over.gasLeft(left) + (n < 3 ? ' ' + txt.over.nextStar(Math.round(m.stars[n - 1] * 100)) : '') + (m.id === 'soles' ? '\n' + txt.egg.wave : '');
   finish();
 }
 function finish() { // qué botones van en la pantalla final
   const w = !!g.won, m = !!g.m;
   $('fst').hidden = !w; $('fin').hidden = m; $('bnext').hidden = !w || g.k + 1 >= Core.MISSIONS.length;
-  $('bagain').className = w && !$('bnext').hidden ? 'go alt' : 'go'; $('bout').textContent = m ? 'Misiones' : 'Inicio';
+  $('bagain').className = w && !$('bnext').hidden ? 'go alt' : 'go'; $('bout').textContent = m ? txt.menu.missions : txt.menu.home;
   setTimeout(() => { if (mode === 'over') show(); }, 650);
 }
-function pause() { if (mode === 'play') { mode = 'pause'; $('bquit').textContent = g.m ? 'Misiones' : 'Inicio'; clearInput(); show(); } }
+function pause() { if (mode === 'play') { mode = 'pause'; $('bquit').textContent = g.m ? txt.menu.missions : txt.menu.home; clearInput(); show(); } }
 function resume() { if (mode === 'pause') { audio(); mode = 'play'; last = 0; show(); } }
 function clearInput() {  for (const k in inp) inp[k] = 0; document.querySelectorAll('#keys button').forEach(b => b.classList.remove('on')); }
-const found = () => `${g.found} <small>${g.found === 1 ? 'astro descubierto' : 'astros descubiertos'}</small>`;
+const found = () => `${g.found} <small>${txt.over.found(g.found)}</small>`;
 const reached = () => Math.floor(Core.dist(g) * 10) / 10;
 const markY = () => (g.mark + .1) * Core.LY + 90; // recién ahí el número en pantalla lo supera
 function record() { // guarda la distancia si es récord; también al salir o reiniciar desde la pausa
@@ -110,12 +112,11 @@ function die() {
   mode = 'over'; overAt = performance.now(); clearInput(); sfx.dead(); try { navigator.vibrate?.(120); } catch {}
   const far = reached(), rec = record();
   if (g.deadKind !== 'lost') for (let i = 0; i < 46; i++) { const a = Math.random() * 6.28, v = 15 + Math.random() * 95; bits.push({ x: g.s.x, y: g.s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1.3, m: 1.3, r: 1 + Math.random() * 3, c: i % 3 ? HOT : INK }); }
-  $('why').textContent = g.deadKind === 'lost' ? 'Te perdiste en el espacio' : g.deadKind === 'hole' ? 'Te tragó un agujero negro' : 'Chocaste con ' + g.dead;
+  $('why').textContent = txt.crash[g.dead];
   $('fin').innerHTML = ly(far);
-  const pl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
-  $('sum').innerHTML = `${pl(g.passed, 'astro superado', 'astros superados')} y ${pl(g.laps, 'órbita', 'órbitas')}\n` + (rec ? '<b>¡Récord nuevo!</b>' : `Récord: ${num(best, 1)} años luz`);
-  if (g.m) $('sum').textContent = g.m.goal + '.';
-  if (g.open) { $('fin').innerHTML = found(); $('sum').textContent = `Llegaste hasta ${num(Math.max(0, g.top - 90) / Core.LY, 1)} años luz de la Tierra`; }
+  $('sum').innerHTML = txt.over.trip(g.passed, g.laps) + '\n' + (rec ? `<b>${txt.over.newRecord}</b>` : txt.over.record(num(best, 1)));
+  if (g.m) $('sum').textContent = txt.mission[g.m.id].goal + '.';
+  if (g.open) { $('fin').innerHTML = found(); $('sum').textContent = txt.over.farthest(num(Math.max(0, g.top - 90) / Core.LY, 1)); }
   finish(); $('msg').textContent = '';
 }
 
@@ -144,14 +145,22 @@ $('bgo').onclick = start; $('bfree').onclick = roam; $('bmis').onclick = list; $
 $('ms').onclick = e => { const b = e.target.closest('button'); if (b) brief(+b.dataset.m); };
 $('bagain').onclick = again; $('bnext').onclick = next; $('bout').onclick = () => { if (late()) g.m ? list() : home(); };
 $('bres').onclick = resume; $('bretry').onclick = () => { record(); retry(); }; $('bquit').onclick = () => { record(); g.m ? list() : home(); }; $('bpause').onclick = pause; $('blist').onclick = list;
-const drawMute = () => { $('wave').style.display = mute ? 'none' : ''; $('bsnd').setAttribute('aria-label', mute ? 'Activar sonido' : 'Silenciar'); };
+const drawMute = () => { $('wave').style.display = mute ? 'none' : ''; $('bsnd').setAttribute('aria-label', mute ? txt.button.unmute : txt.button.mute); };
 $('bsnd').onclick = () => { mute = !mute; save('periapsis.mute', mute ? 1 : 0); drawMute(); }; drawMute();
+// Idioma: escribe los textos fijos de la página. Los demás se piden a txt cuando hacen falta.
+function speak() {
+  const at = k => k.split('.').reduce((o, q) => o[q], txt);
+  document.documentElement.lang = lang; $('blang').textContent = lang === 'es' ? 'EN' : 'ES'; drawMute();
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = at(e.dataset.t);
+  for (const e of document.querySelectorAll('[data-aria]')) e.setAttribute('aria-label', at(e.dataset.aria));
+}
+$('blang').onclick = () => { lang = lang === 'es' ? 'en' : 'es'; txt = TEXT[lang]; save('periapsis.idioma', lang); speak(); if (isFull()) $('bfull').setAttribute('aria-label', txt.button.exitFullscreen); }; speak();
 // Pantalla completa: los iPhone no la permiten en páginas web, ahí el botón no aparece.
 const root = document.documentElement, askFull = root.requestFullscreen || root.webkitRequestFullscreen;
 const isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
 const installed = matchMedia('(display-mode: fullscreen)').matches; // abierta como app ya ocupa toda la pantalla
 $('bfull').hidden = !(!installed && askFull && (document.fullscreenEnabled || document.webkitFullscreenEnabled));
-const noFull = () => say('Este navegador no permite pantalla completa', true, 3);
+const noFull = () => say(txt.msg.noFullscreen, true, 3);
 $('bfull').onclick = async () => {
   if (!isFull()) setTimeout(() => isFull() || noFull(), 1500); // algunos navegadores ignoran el pedido sin avisar
   try { await (isFull() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : askFull.call(root)); }
@@ -160,7 +169,7 @@ $('bfull').onclick = async () => {
 for (const n of ['fullscreenerror', 'webkitfullscreenerror']) document.addEventListener(n, noFull);
 for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => {
   $('fpath').setAttribute('d', isFull() ? 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5' : 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5');
-  $('bfull').setAttribute('aria-label', isFull() ? 'Salir de pantalla completa' : 'Pantalla completa');
+  $('bfull').setAttribute('aria-label', isFull() ? txt.button.exitFullscreen : txt.button.fullscreen);
 });
 addEventListener('blur', pause); document.addEventListener('visibilitychange', () => document.hidden && pause());
 addEventListener('contextmenu', e => e.preventDefault());
@@ -185,11 +194,11 @@ const cache = new WeakMap();
 function sprite(b) { // cada astro se pinta una sola vez y después se copia
   const q = 3, R = b.R, S = Math.ceil(R * 2 + 6), k = document.createElement('canvas'); k.width = k.height = S * q;
   const x = k.getContext('2d'); x.scale(q, q); x.translate(S / 2, S / 2);
-  const P = PAL[b.earth ? 'earth' : b.luna ? 'luna' : b.kind] || PAL.rock, p = P[b.hue % P.length], rnd = n => { const v = Math.sin((b.id + n) * 9173.3) * 4375.5; return v - Math.floor(v); };
+  const P = PAL[b.is && PAL[b.is] ? b.is : b.kind] || PAL.rock, p = P[b.hue % P.length], rnd = n => { const v = Math.sin((b.id + n) * 9173.3) * 4375.5; return v - Math.floor(v); };
   const disc = (X, Y, r, f) => { x.fillStyle = f; x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill(); };
   if (b.kind === 'ast' || b.kind === 'comet') { x.beginPath(); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, r = R * (.85 + rnd(i) * .28); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fillStyle = p[0]; x.fill(); x.clip(); }
   else { disc(0, 0, R, p[0]); x.save(); x.beginPath(); x.arc(0, 0, R, 0, 7); x.clip(); }
-  if (b.earth) {
+  if (b.is === 'earth') {
     x.fillStyle = x.strokeStyle = p[1]; x.lineWidth = R * .05; x.lineJoin = 'round'; for (const m of LAND) { x.beginPath(); for (const q of m) x.lineTo(...globe(q, R)); x.closePath(); x.fill(); x.stroke(); }
     x.fillStyle = '#f4f2ec'; for (const [y, w, h] of [[-R, .42, .1], [R * .99, .62, .14]]) { x.beginPath(); x.ellipse(0, y, R * w, R * h, 0, 0, 7); x.fill(); }
     x.strokeStyle = '#ffffffb8'; x.lineCap = 'round'; x.lineWidth = R * .075; for (const [i, j, w] of [[-.72, -.12, .3], [.12, -.42, .4], [.28, .5, .42], [-.6, .52, .26]]) { x.beginPath(); x.moveTo(i * R, j * R); x.quadraticCurveTo((i + w / 2) * R, (j - .07) * R, (i + w) * R, j * R); x.stroke(); } x.lineCap = 'butt';
@@ -279,8 +288,8 @@ function surprise(kind, vx, vy, up) { const side = Math.random() < .5 ? -1 : 1; 
   if (g.open) { const e = eggs[eggs.length - 1]; e.y = cam.y + 60; e.vx += g.s.vx * .6; e.vy = g.s.vy * .6; } } // ahí se puede ir para cualquier lado
 function hatch(dt) {
   const far = Core.dist(g);
-  if (far >= GUIDE && !g.guide) { g.guide = true; surprise('guide', 42, 60, 150); say("DON'T PANIC", false, 4); }
-  if (far >= VOYAGER && !g.voyager) { g.voyager = true; surprise('voyager', 38, 62, 160); say('Voyager: lleva música de la Tierra', false, 4); beethoven(); }
+  if (far >= GUIDE && !g.guide) { g.guide = true; surprise('guide', 42, 60, 150); say(txt.egg.guide, false, 4); }
+  if (far >= VOYAGER && !g.voyager) { g.voyager = true; surprise('voyager', 38, 62, 160); say(txt.egg.voyager, false, 4); beethoven(); }
   for (const e of eggs) { e.t += dt; e.x += e.vx * dt; e.y += e.vy * dt; } eggs = eggs.filter(e => e.t < 25);
   for (const w of waves) w.t += dt; waves = waves.filter(w => w.t < 3.5);
 }
@@ -332,7 +341,7 @@ function body(b, now) {
   if (b.ring) ring(false);
   c.drawImage(s.k, x - s.S * z / 2, y - s.S * z / 2, s.S * z, s.S * z);
   if (b.ring) ring(true);
-  if (b.name && b.kind === 'ast') rose(x, y, R);
+  if (b.is === 'b612') rose(x, y, R);
 }
 function ship() {
   const x = X(g.s.x), y = Y(g.s.y);
@@ -381,7 +390,7 @@ function draw(now) {
     const y = Y(markY());
     if (y > -20 && y < H + 20) {
       c.globalAlpha = g.beat ? .6 : 1; c.strokeStyle = c.fillStyle = '#f2c983'; c.lineWidth = 2; c.setLineDash([12, 8]); c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); c.setLineDash([]);
-      c.font = '700 14px Barlow, system-ui, sans-serif'; c.textAlign = 'right'; c.fillText(g.beat ? '¡Récord superado!' : `Tu récord: ${num(g.mark, 1)}`, W - 12, y - 7); c.globalAlpha = 1;
+      c.font = '700 14px Barlow, system-ui, sans-serif'; c.textAlign = 'right'; c.fillText(g.beat ? txt.hud.recordBeaten : txt.hud.record(num(g.mark, 1)), W - 12, y - 7); c.globalAlpha = 1;
     }
   }
 
@@ -431,13 +440,13 @@ function frame(ms) {
     acc += dt;
     while (acc >= Core.DT && !g.dead && !g.won) { Core.tick(g, inp); acc -= Core.DT; }
     if (mode === 'menu' && g.dead) fresh();
-    for (const [t, k] of g.ev.splice(0)) if (mode === 'play') {
-      if (k === 'lap' && isTwin(g.dom)) { waves.push({ x: g.dom.x, y: g.dom.y, t: 0 }); chirp(); say('¡Tanque lleno! Onda gravitatoria detectada', false, 3.5); }
-      else if (k === 'lap' && g.dom.bodies[0].rs) { sfx.lap(); say('¡Tanque lleno! Acá pasó un minuto.\nEn la Tierra, siete años.', false, 4.5); }
-      else { sfx[k](); if (t) say(t, false, k === 'found' ? 3 : 1.8); }
+    for (const [key, k, data] of g.ev.splice(0)) if (mode === 'play') {
+      if (k === 'lap' && isTwin(g.dom)) { waves.push({ x: g.dom.x, y: g.dom.y, t: 0 }); chirp(); say(txt.egg.binary, false, 3.5); }
+      else if (k === 'lap' && g.dom.bodies[0].rs) { sfx.lap(); say(txt.egg.hole, false, 4.5); }
+      else { sfx[k](); const t = txt.event[key]; if (t) say(data ? t(data) : t, false, k === 'found' ? 3 : 1.8); }
     }
     if (mode === 'play' && g.mark && !g.beat && g.top >= markY()) {
-      g.beat = true; sfx.lap(); say('¡Superaste tu récord!', false, 2.5);
+      g.beat = true; sfx.lap(); say(txt.msg.newRecord, false, 2.5);
       for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 110; bits.push({ x: g.s.x, y: g.s.y, vx: g.s.vx + Math.cos(a) * v, vy: g.s.vy + Math.sin(a) * v, l: 1.1, m: 1.1, r: 1.5 + Math.random() * 2, c: ['#f2c983', GAS, INK][i % 3] }); }
     }
     if (mode === 'play') {
@@ -446,12 +455,12 @@ function frame(ms) {
       if (g.jf) { const q = Math.sign(g.jf); puff(-p[0] * q, -p[1] * q, Math.abs(g.jf)); }
       if (g.jl) { const q = Math.sign(g.jl); puff(p[1] * q, -p[0] * q, Math.abs(g.jl)); }
       const tip = Core.tip(g);
-      if (g.lost) say((g.m ? 'Te alejás demasiado: volvé en ' : Math.abs(g.s.x) > Core.LANE ? `Volvé hacia la ${g.s.x > 0 ? 'izquierda' : 'derecha'} de la pantalla: ` : 'Volvé hacia arriba: ') + Math.ceil(Core.LOST - g.lost), true, .2);
-      else if (tip === 'l' || tip === 'r') say(`Vas a chocar: empujá con ${tip === 'l' ? '◀' : '▶'}`, true, .3);
-      else if (tip === 'brake' && g.gas > 0) say('Frená ahora para entrar en órbita', false, .3);
-      else if (tip === 'wait' && msgT < .3) say('¡En órbita! Soltá todo y esperá la vuelta', false, .3);
-      else if (g.gas <= 0 && (inp.l || inp.r || inp.f || inp.b)) say(g.m ? 'Sin gas' : g.open ? 'Sin gas: vas a la deriva' : 'Sin gas: completá una vuelta', true, .6);
-      else if (g.hold > .1) say('Mantené así…', false, .2);
+      if (g.lost) say(txt.msg.lost[g.m ? 'mission' : Math.abs(g.s.x) > Core.LANE ? g.s.x > 0 ? 'left' : 'right' : 'up'](Math.ceil(Core.LOST - g.lost)), true, .2);
+      else if (tip === 'l' || tip === 'r') say(txt.msg.steer(tip === 'l' ? '◀' : '▶'), true, .3);
+      else if (tip === 'brake' && g.gas > 0) say(txt.msg.brakeNow, false, .3);
+      else if (tip === 'wait' && msgT < .3) say(txt.msg.inOrbit, false, .3);
+      else if (g.gas <= 0 && (inp.l || inp.r || inp.f || inp.b)) say(g.m ? txt.msg.gas.empty : g.open ? txt.msg.gas.emptyRoam : txt.msg.gas.emptyTrip, true, .6);
+      else if (g.hold > .1) say(txt.msg.hold, false, .2);
       else if (!tip && msgT <= 0) teach();
       if (g.dead) die(); else if (g.won) win();
     }
@@ -465,9 +474,9 @@ function frame(ms) {
   const ty = mode === 'menu' ? 0 : g.open && !bound ? g.s.y + g.hy * 130 : (bound ? d.y * .65 + g.s.y * .35 + (g.open ? 0 : 110) : g.s.y + 130);
   if (g.m) { const [vx, vy, vw, vh] = g.m.view; z = Math.min(W / vw, H / vh); cam.x = vx; cam.y = vy; } else z = Math.max(.55, Math.min(W / 430, H / 620));
   const k = g.m ? 0 : 1 - Math.exp(-dt * 2.6); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
-  $('score').style.display = g.m ? 'none' : ''; $('score').innerHTML = g.open ? `${g.found} <small>${g.found === 1 ? 'astro' : 'astros'}</small>` : ly(Math.floor(Core.dist(g) * 10) / 10);
-  $('read').innerHTML = (g.m ? `<b>${g.m.goal}</b>` : '') + `vel = ${num(Core.inC(Math.hypot(g.s.vx, g.s.vy)), 1)} c`
-    + `<div class="gas${g.gas < .25 ? ' low' : ''}">gas <div><i style="width:${g.gas * 100}%"></i></div></div>`;
+  $('score').style.display = g.m ? 'none' : ''; $('score').innerHTML = g.open ? `${g.found} <small>${txt.hud.found(g.found)}</small>` : ly(Math.floor(Core.dist(g) * 10) / 10);
+  $('read').innerHTML = (g.m ? `<b>${txt.mission[g.m.id].goal}</b>` : '') + `${txt.hud.speed} = ${num(Core.inC(Math.hypot(g.s.vx, g.s.vy)), 1)} c`
+    + `<div class="gas${g.gas < .25 ? ' low' : ''}">${txt.hud.gas} <div><i style="width:${g.gas * 100}%"></i></div></div>`;
   const ecc = !!g.m && g.m.id === 'circular' && mode !== 'over'; $('ecc').hidden = !ecc; $('stage').classList.toggle('ecc', ecc); // en esa misión, e va grande y al centro
   if (ecc) { $('ecc').textContent = `e = ${num(el.e, 2)}`; $('ecc').className = el.e < .1 ? 'ok' : ''; }
   draw(ms / 1000);

@@ -68,7 +68,6 @@ const Core = (() => {
     return null;
   }
 
-  const NAME = { rock: 'un planeta rocoso', gas: 'un gigante gaseoso', star: 'una estrella', dwarf: 'una enana blanca', hole: 'un agujero negro', moon: 'una luna', ast: 'un asteroide', comet: 'un cometa', sat: 'un satélite' };
 
   function makeSystem(i, y, r) {
     const sys = { i, x: 0, y, gm: 0, R: 0, bodies: [], turn: 0, laps: 0, quarters: 0, passed: false };
@@ -78,8 +77,8 @@ const Core = (() => {
     const add = (kind, R, gm, o, more) => { const b = { kind, R, gm, o, sys, x: 0, y: 0, hue: Math.floor(r() * 4), id: r(), ...more }; sys.bodies.push(b); return b; };
     const sat = (kind, R, gm, a, e) => add(kind, R, gm, orbit(sys.gm, a, e, u(0, 6.28), u(0, 6.28), dir()));
     if (pick === 'home' || pick === 'rock' || pick === 'moon') {
-      const R = pick === 'home' ? 32 : u(27 + 7 * ease(i), 40); sys.R = R; sys.gm = mass(5.5, R); add('rock', R, sys.gm, null, pick === 'home' && { earth: true, name: 'la Tierra' });
-      if (pick === 'home') sys.bodies.push({ kind: 'moon', luna: true, name: 'la Luna', R: 5, gm: mass(3.3, 5), o: orbit(sys.gm, 136, 0, 0, 2.2, 1), sys, x: 0, y: 0, hue: 0, id: .37 }); // siempre igual, sin sorteo; a 136 y no a 122, donde la resonancia 2:1 deformaba la órbita de la nave
+      const R = pick === 'home' ? 32 : u(27 + 7 * ease(i), 40); sys.R = R; sys.gm = mass(5.5, R); add('rock', R, sys.gm, null, pick === 'home' && { is: 'earth' });
+      if (pick === 'home') sys.bodies.push({ kind: 'moon', is: 'luna', R: 5, gm: mass(3.3, 5), o: orbit(sys.gm, 136, 0, 0, 2.2, 1), sys, x: 0, y: 0, hue: 0, id: .37 }); // siempre igual, sin sorteo; a 136 y no a 122, donde la resonancia 2:1 deformaba la órbita de la nave
       if (pick === 'moon') { const m = u(8, 12); sat('moon', m, mass(3.3, m), u(3.3, 4) * R, u(0, .15)); }
       else if (i > 3) sat('sat', 7, 0, u(2.6, 3.4) * R, u(0, .2));
     } else if (pick === 'gas') {
@@ -140,8 +139,8 @@ const Core = (() => {
       const v = u(55, 75) + 25 * h, cx = u(-160, 160), x0 = from * u(400, 560), phi = up * Math.acos((x0 - cx) / a);
       const o = orbit(v * v * a, a, 0, 0, 0, from * up); o.m0 = phi - o.w * s.t;
       g.rocks.push({ kind: 'ast', R: u(8, 13), gm: 0, o, sys: { x: cx, y: y - up * a }, x: x0, y, hue: Math.floor(u(0, 4)), id: g.r2(), from });
-      const b = g.rocks[g.rocks.length - 1]; if (b.id < .05) b.name = 'el asteroide B-612';
-      if (g.seen++ < 3) g.ev.push(['Asteroide: esquivalo', 'warn']);
+      const b = g.rocks[g.rocks.length - 1]; if (b.id < .05) b.is = 'b612';
+      if (g.seen++ < 3) g.ev.push(['asteroid', 'warn']);
       gather(g);
     }
     if (g.rocks.some(b => -b.from * b.x > LANE + 60 || b.y < s.y - 900)) { g.rocks = g.rocks.filter(b => !(-b.from * b.x > LANE + 60 || b.y < s.y - 900)); gather(g); }
@@ -162,62 +161,62 @@ const Core = (() => {
   const inTail = (s, b) => { const x = b.x - b.sys.x, y = b.y - b.sys.y, r = Math.hypot(x, y), dx = s.x - b.x, dy = s.y - b.y, along = (dx * x + dy * y) / r; return along > 0 && along < .8 * tailLen(b) && Math.abs(dx * y - dy * x) / r < 14; };
   const SYNC = Math.sqrt(E32 / 150 ** 3); // giro del planeta que iguala a una órbita de radio 150
   const MISSIONS = [
-    { id: 'escape', name: 'Escapar', goal: 'Salí del círculo punteado', hint: 'Acelerar en el sentido en que ya vas es lo que más energía suma.',
+    { id: 'escape',
       tank: 1.5, stars: [0.5, 0.75], view: [0, 20, 560, 640], lim: 420, start: ring(E32, 78), sys: () => [planet(0, 0, 32)], marks: [{ sys: 0, r: 260 }], done: g => from(g, 0) > 260 },
-    { id: 'circular', name: 'Circularizar', goal: 'Dejá la órbita casi redonda: e menor que 0.1', hint: 'Estás en el punto más lejano, donde vas más lento. Un empujón ahí sube el punto opuesto.',
+    { id: 'circular',
       tank: 1.5, stars: [0.5, 0.78], view: [30, 10, 440, 520], lim: 420, start: { x: 170, y: 0, vx: 0, vy: Math.sqrt(E32 / 170 * .45) }, sys: () => [planet(0, 0, 32, 'rock', 5.5, 1)], marks: [], hold: 1,
       done: (g, dt) => { const q = elements(g); return hold(g, q.E < 0 && q.e < .1, dt); } },
-    { id: 'subir', name: 'Subir de órbita', goal: 'Quedá orbitando dentro de la franja', hint: 'Son dos empujones: uno abajo para llegar a la franja y otro arriba para quedarte.',
+    { id: 'subir',
       tank: 1.6, stars: [0.4, 0.7], view: [0, 15, 420, 520], lim: 420, start: ring(E32, 70), sys: () => [planet(0, 0, 32, 'rock', 5.5, 2)], marks: [{ sys: 0, r: 130, r2: 170 }], hold: 1, done: (g, dt) => hold(g, band(g, 130, 170), dt) },
-    { id: 'cita', name: 'Encuentro', goal: 'Alcanzá la estación que va adelante', hint: 'Si acelerás, subís y das vueltas más lentas. Para alcanzarla, frená un poco.',
+    { id: 'cita',
       tank: 2, stars: [0.6, 0.9], view: [0, 15, 400, 500], lim: 420, start: ring(E32, 105),
       sys: () => { const p = planet(0, 0, 32, 'rock', 5.5, 3); p.list.push({ kind: 'station', R: 11, gm: 0, o: orbit(E32, 105, 0, 0, 1.2, 1) }); return [p]; }, marks: [], done: g => g.got > 0 },
-    { id: 'luna', name: 'Sobrevolar la luna', goal: 'Pasá por el círculo de la luna sin chocarla', hint: 'Apuntá adonde la luna va a estar, no adonde está. Los puntos ya lo tienen en cuenta.',
+    { id: 'luna',
       tank: 1.5, stars: [0.5, 0.85], view: [0, 15, 480, 600], lim: 420, start: ring(E32, 72),
       sys: () => { const p = planet(0, 0, 32); p.list.push({ kind: 'moon', R: 14, gm: mass(3.3, 14), o: orbit(E32, 195, 0, 0, 2.4, 1) }); return [p]; }, marks: [{ sys: 0, body: 1, r: 42 }],
       done: g => { const m = g.systems[0].bodies[1]; return Math.hypot(m.x - g.s.x, m.y - g.s.y) < 42; } },
-    { id: 'viaje', name: 'Cambiar de planeta', goal: 'Dale una vuelta al planeta de arriba', hint: 'Escapá hacia arriba y frená cerca del otro planeta para que te capture.',
+    { id: 'viaje',
       tank: 4, stars: [0.6, 0.85], view: [0, 20, 460, 760], lim: 560, start: { x: 12, y: -200, vx: 0, vy: Math.sqrt(E32 / 72) }, sys: () => [planet(-60, -200, 32), planet(60, 210, 34, 'rock', 5.5, 1)], marks: [], lap: 2, done: g => g.systems[1].laps > 0 },
-    { id: 'cinturon', name: 'Cruzar el cinturón', goal: 'Quedá en órbita del lado de adentro', hint: 'Los asteroides giran como vos. Frená para caer hacia adentro y frená de nuevo para quedarte.',
+    { id: 'cinturon',
       tank: 3, stars: [0.3, 0.55], view: [0, 15, 440, 540], lim: 420, start: ring(mass(1.4, 50), 190),
       sys: () => { const p = planet(0, 0, 50, 'star', 1.4); for (let k = 0; k < 8; k++) p.list.push({ kind: 'ast', R: 6 + k % 3, gm: 0, o: orbit(p.gm, 145, 0, 0, k * Math.PI / 4 + .3, 1) }); return [p]; },
       marks: [{ sys: 0, r: 62, r2: 118 }], hold: 1, done: (g, dt) => hold(g, band(g, 62, 118), dt) },
-    { id: 'reversa', name: 'Marcha atrás', goal: 'Dale una vuelta en sentido horario', hint: 'Dar la vuelta cuesta menos lejos del planeta, donde vas más despacio.',
+    { id: 'reversa',
       tank: 3.5, stars: [0.25, 0.5], view: [0, 15, 460, 580], lim: 420, start: ring(E32, 90), sys: () => [planet(0, 0, 32, 'rock', 5.5, 2)], marks: [], lap: 1, dir: -1, done: g => g.systems[0].laps > 0 && g.lapDir < 0 },
-    { id: 'soles', name: 'Dos soles', goal: 'Dale una vuelta a la estrella doble', hint: 'De lejos, las dos estrellas tiran como si fueran una sola. De cerca, no.',
+    { id: 'soles',
       tank: 3, stars: [0.4, 0.75], view: [0, 0, 500, 660], lim: 460, start: { x: -160, y: -230, vx: 15, vy: 65 },
       sys: () => { const g1 = mass(4, 26), g2 = mass(4, 21), a = 100, w = orbit(g1 + g2, a, 0, 0, 0, 1); return [{ x: 0, y: 0, R: 80, gm: g1 + g2, list: [{ kind: 'star', R: 26, gm: g1, o: { ...w, a: a * g2 / (g1 + g2) } }, { kind: 'star', R: 21, gm: g2, o: { ...w, a: a * g1 / (g1 + g2), m0: Math.PI } }] }]; },
       marks: [], lap: 1, done: g => g.systems[0].laps > 0 },
-    { id: 'horizonte', name: 'Rozar el horizonte', goal: 'Entrá al círculo chico y salí del grande', hint: 'Acelerar en el punto más bajo, donde vas más rápido, es lo que más energía da (efecto Oberth).',
+    { id: 'horizonte',
       tank: 2, stars: [0.6, 0.9], view: [0, 0, 580, 680], lim: 460, start: { x: -130, y: -190, vx: -34, vy: 60 },
       sys: () => [{ x: 0, y: 0, R: 13, gm: 2.4e6, list: [{ kind: 'hole', R: 13, gm: 2.4e6, rs: 10 }] }], marks: [{ sys: 0, r: 50 }, { sys: 0, r: 320 }],
       done: g => { const d = from(g, 0); if (d < 50) g.flag = true; return g.flag && d > 320; } },
-    { id: 'aerofreno', name: 'Freno de nebulosa', goal: 'Quedá en órbita dentro del círculo', hint: 'Vas rápido y con poco gas: atravesá la nebulosa y el roce te frena, como a algunas sondas en Marte.',
+    { id: 'aerofreno',
       tank: .8, stars: [0.3, 0.6], view: [0, 0, 520, 680], lim: 420, start: { x: 60, y: -320, vx: 20, vy: 128 }, sys: () => [planet(0, 0, 32, 'rock', 5.5, 0)], clouds: [{ x: 125, y: 25, R: 85, hue: 1, id: .37, drag: .65 }], marks: [{ sys: 0, r: 230 }], hold: 1,
       done: (g, dt) => hold(g, band(g, 40, 230), dt) },
-    { id: 'regreso', name: 'Regreso libre', goal: 'Pasá por detrás de la luna y volvé al círculo', hint: 'Si pasás bien cerca, la luna te dobla el camino y volvés casi sin gastar gas. Así regresó el Apolo 13.',
+    { id: 'regreso',
       tank: 2, stars: [0.4, 0.7], view: [0, 0, 540, 680], lim: 420, start: ring(E32, 72),
       sys: () => { const q = planet(0, 0, 32, 'rock', 5.5, 1); q.list.push({ kind: 'moon', R: 15, gm: mass(3.3, 15), o: orbit(E32, 195, 0, 0, 1.6, 1) }); return [q]; }, marks: [{ sys: 0, r: 105 }, { sys: 0, body: 1, r: 75 }],
-      done: g => { const m = g.systems[0].bodies[1], d = from(g, 0); if (!g.flag && Math.hypot(m.x - g.s.x, m.y - g.s.y) < 75) { if (d > 195) { g.flag = true; g.ev.push(['¡Bien! Ahora volvé al círculo', 'pass']); } else if (!g.near) { g.near = true; g.ev.push(['Pasá por el lado de afuera de la luna', 'pass']); } } return g.flag && d < 105; } },
-    { id: 'cometa', name: 'Cazar el cometa', goal: 'Atravesá la cola celeste del cometa', hint: 'La cola apunta siempre en contra de la estrella, no hacia atrás. Subí para cruzarla sin tocar el núcleo.',
+      done: g => { const m = g.systems[0].bodies[1], d = from(g, 0); if (!g.flag && Math.hypot(m.x - g.s.x, m.y - g.s.y) < 75) { if (d > 195) { g.flag = true; g.ev.push(['flybyDone', 'pass']); } else if (!g.near) { g.near = true; g.ev.push(['flybyInside', 'pass']); } } return g.flag && d < 105; } },
+    { id: 'cometa',
       tank: 1.6, stars: [0.5, 0.8], view: [0, 0, 600, 720], lim: 440, start: ring(mass(2.8, 40), 64),
       sys: () => { const q = planet(0, 0, 40, 'star', 2.8); q.list.push({ kind: 'comet', R: 8, gm: 0, o: orbit(q.gm, 180, .47, 0, 2.2, 1) }); return [q]; }, marks: [],
       done: g => inTail(g.s, g.systems[0].bodies[1]) },
-    { id: 'honda', name: 'Asistencia gravitatoria', goal: 'Usá el planeta y alejate del círculo a más de 9.5 c', hint: 'El planeta se mueve: pasá por detrás y su gravedad te lanza más rápido. Así viajaron las Voyager.',
+    { id: 'honda',
       tank: .6, stars: [0.3, 0.6], view: [20, 0, 640, 760], lim: 560, start: { x: 0, y: -330, vx: 0, vy: 62 },
       sys: () => [{ x: 0, y: -1600, R: 40, gm: mass(5.5, 40), list: [{ kind: 'rock', R: 40, gm: mass(5.5, 40), hue: 2, o: orbit(45 * 45 * 1600, 1600, 0, 0, Math.PI / 2 + .1, -1) }] }], marks: [{ sys: 0, body: 0, r: 230 }],
       done: g => { const b = g.bodies[0], d = Math.hypot(b.x - g.s.x, b.y - g.s.y); if (d < 200) g.flag = true; return g.flag && d > 230 && inC(Math.hypot(g.s.vx, g.s.vy)) > 9.5; } },
-    { id: 'sincronica', name: 'Órbita sincronizada', goal: 'Quedate 3 segundos dentro del haz de la antena', hint: 'Hay una sola altura donde girás al ritmo del planeta: ahí están los satélites de televisión.',
+    { id: 'sincronica',
       tank: 2.5, stars: [0.4, 0.75], view: [0, 0, 440, 540], lim: 420, start: ring(E32, 85), sys: () => [planet(0, 0, 32, 'rock', 5.5, 3)], marks: [{ sys: 0, r: 125, r2: 175 }, { sys: 0, beam: { a: 2.6, w: SYNC, half: .32, r: 190 } }], hold: 1,
       done: (g, dt) => { const b = g.m.marks[1].beam, d = Math.atan2(g.s.y, g.s.x) - b.a - b.w * g.s.t, r = from(g, 0); g.hold = !g.jf && !g.jl && r > 125 && r < 175 && Math.cos(d) > Math.cos(b.half) ? g.hold + dt : 0; return g.hold > 3; } },
-    { id: 'ocho', name: 'Ocho', goal: 'Hacé un ocho alrededor de las dos estrellas', hint: 'Rodeá una por afuera, cruzá por el medio y rodeá la otra girando para el otro lado.',
+    { id: 'ocho',
       tank: 4, stars: [0.4, 0.7], view: [0, 0, 440, 700], lim: 460, start: { x: 62, y: -110, vx: 0, vy: Math.sqrt(mass(5.5, 26) / 62) }, sys: () => [{ ...planet(0, -110, 26, 'star', 5.5) }, { ...planet(0, 110, 26, 'star', 5.5) }], marks: [],
       done: g => { // cada vez que pasa por afuera de una estrella se anota el sentido; en un ocho es el mismo arriba y abajo
         const s = g.s, x0 = g.px ?? s.x; g.px = s.x;
         if (g.eight && Math.abs(s.y) < 20 && Math.abs(s.x) < 90) return true;
         if (x0 * s.x > 0 || x0 === s.x || Math.abs(s.y) < 110) return false;
-        const side = Math.sign(s.y), dir = Math.sign(s.x - x0); if (g.lobe && g.lobe.side === -side && g.lobe.dir === dir) { g.eight = true; g.ev.push(['¡Falta cruzar por el medio!', 'pass']); }
-        else if (!g.lobe || g.lobe.side !== side) g.ev.push(['Media vuelta: ahora la otra, para el otro lado', 'pass']);
+        const side = Math.sign(s.y), dir = Math.sign(s.x - x0); if (g.lobe && g.lobe.side === -side && g.lobe.dir === dir) { g.eight = true; g.ev.push(['eightCross', 'pass']); }
+        else if (!g.lobe || g.lobe.side !== side) g.ev.push(['eightHalf', 'pass']);
         g.lobe = { side, dir }; return false; } },
   ];
   function newMission(k) {
@@ -239,7 +238,6 @@ const Core = (() => {
      Cerca de la Tierra hay planetas y lunas; los astros más bravos aparecen al alejarse, para cualquier lado. */
   const CELL = 760, REACH = 1400;
   const pickOf = (a, k) => a[Math.floor(k * a.length)];
-  const TYPE = { rock: 'Planeta rocoso', gas: 'Gigante gaseoso', star: 'Estrella', dwarf: 'Enana blanca', hole: 'Agujero negro' };
   const HEAD = ['Al', 'Be', 'Cor', 'Da', 'Eri', 'Ga', 'Is', 'Ke', 'Lu', 'Mi', 'Nor', 'Or', 'Ra', 'Si', 'Tau', 'Ur', 'Ve', 'Za'], TAIL = ['ra', 'len', 'mia', 'dor', 'nis', 'ven', 'tar', 'lia', 'rus', 'bel', 'xa', 'zan', 'thea', 'gol', 'rion'];
   function newFree(seed) {
     const g = newGame(seed), home = g.systems[0];
@@ -250,7 +248,7 @@ const Core = (() => {
     const key = i + ',' + j; if (g.cells.has(key)) return g.cells.get(key);
     const r = rng(Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ g.seed), far = Math.hypot(i, j), u = (a, b) => a + (b - a) * r(), x = i * CELL + u(-60, 60), y = j * CELL + u(-60, 60);
     const q = far > 1.5 && r() < .2 ? { x, y, R: u(130, 175), hue: Math.floor(u(0, 3)), id: r() } : makeSystem(far < 1.5 ? 2 + Math.round(r()) : Math.round(3 + far * 1.5), y, r);
-    q.x = x; if (q.bodies) q.name = `${TYPE[q.bodies[0].kind]}${q.bodies[0].o ? ' doble' : ''}: ${pickOf(HEAD, r())}${pickOf(TAIL, r())} ${2 + Math.floor(r() * 8)}`;
+    q.x = x; if (q.bodies) { q.type = q.bodies[0].o ? 'binary' : q.bodies[0].kind; q.name = `${pickOf(HEAD, r())}${pickOf(TAIL, r())} ${2 + Math.floor(r() * 8)}`; }
     g.cells.set(key, q); return q;
   }
   function explore(g) { // deja activas las casillas cercanas a la nave
@@ -271,7 +269,7 @@ const Core = (() => {
     g.jf = f; g.jl = l;
     step(s, g.bodies, (g.hx * f - g.hy * l) * JET, (g.hy * f + g.hx * l) * JET, dt); drag(s, g.clouds, dt);
     const h = hit(s, g.bodies);
-    if (h) { g.dead = h.name || NAME[h.kind]; g.deadKind = h.kind; return; }
+    if (h) { g.dead = h.is || h.kind; g.deadKind = h.kind; return; }
 
     for (const b of g.bodies) if (b.kind === 'station' && Math.hypot(b.x - s.x, b.y - s.y) < b.R + 10) {
       b.sys.bodies = b.sys.bodies.filter(q => q !== b); g.bodies = g.bodies.filter(q => q !== b); g.got++; // solo hay en la misión del encuentro
@@ -293,15 +291,15 @@ const Core = (() => {
     }
     // Cada cuarto de vuelta a un astro nuevo ya devuelve algo de gas; la vuelta entera llena el tanque.
     const quarter = Math.floor(Math.abs(d.turn) / (Math.PI / 2));
-    if (d.i && !d.laps && quarter > d.quarters && quarter < 4) { d.quarters = quarter; if (g.gas < 1) { g.gas = Math.min(1, g.gas + .05 + .05 * ease(g.passed)); g.ev.push(['+ gas', 'pass']); } }
+    if (d.i && !d.laps && quarter > d.quarters && quarter < 4) { d.quarters = quarter; if (g.gas < 1) { g.gas = Math.min(1, g.gas + .05 + .05 * ease(g.passed)); g.ev.push(['quarter', 'pass']); } }
     if (Math.abs(d.turn) >= 2 * Math.PI) {
       d.turn = 0; d.laps++;
       if (d.i === 0) g.gas = 1;
-      else if (d.laps === 1) { g.gas = 1; g.laps++; g.ev.push(['¡Órbita completa! Tanque lleno', 'lap']); }
-      else { g.gas = Math.min(1, g.gas + .3); g.ev.push(['Otra vuelta: un poco de gas', 'tank']); }
+      else if (d.laps === 1) { g.gas = 1; g.laps++; g.ev.push(['lap', 'lap']); }
+      else { g.gas = Math.min(1, g.gas + .3); g.ev.push(['lapAgain', 'tank']); }
     }
     if (g.open) { // sin bordes ni metas: solo se anotan los astros por los que pasás cerca
-      if (d.i && !d.seen && Math.hypot(dx, dy) < Math.sqrt(d.gm / JET) + 40) { d.seen = true; g.found++; g.ev.push([d.name, 'found']); }
+      if (d.i && !d.seen && Math.hypot(dx, dy) < Math.sqrt(d.gm / JET) + 40) { d.seen = true; g.found++; g.ev.push(['found', 'found', d]); }
       g.top = Math.max(g.top, Math.hypot(s.x, s.y)); explore(g); fog(g); return;
     }
     for (const q of g.systems) if (!q.passed && s.y > q.y + q.R + 60) { q.passed = true; g.passed++; g.ev.push(['', 'pass']); }
@@ -311,7 +309,7 @@ const Core = (() => {
     fill(g); cross(g);
     fog(g);
   }
-  function fog(g) { if (!g.fog && g.clouds.some(q => Math.hypot(q.x - g.s.x, q.y - g.s.y) < q.R)) { g.fog = true; g.ev.push(['Nebulosa: se ve poco y te frena', 'pass']); } }
+  function fog(g) { if (!g.fog && g.clouds.some(q => Math.hypot(q.x - g.s.x, q.y - g.s.y) < q.R)) { g.fog = true; g.ev.push(['nebula', 'pass']); } }
   // Futuro sin tocar nada: la misma física, con paso más grueso.
   function predict(g, secs, dt = 1 / 90) {
     const s = { ...g.s }, pts = []; let h = null;

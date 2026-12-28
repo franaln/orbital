@@ -1,0 +1,21 @@
+// Revisa los textos de lang.js: que los dos idiomas tengan las mismas claves y que existan todas las que usa el juego.
+// Uso: node test-lang.js
+const fs = require('fs'), path = require('path'), read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+const TEXT = require('./lang.js'), Core = require('./physics.js'), bad = [];
+const flat = (o, p = '') => Object.entries(o).flatMap(([k, v]) => v && typeof v === 'object' ? flat(v, p + k + '.') : [[p + k, v]]);
+const all = Object.fromEntries(Object.keys(TEXT).map(l => [l, new Map(flat(TEXT[l]))]));
+
+for (const a in all) for (const b in all) for (const [k, v] of all[a]) {
+  if (!all[b].has(k)) bad.push(`falta "${k}" en ${b}`);
+  else if (typeof v !== typeof all[b].get(k)) bad.push(`"${k}" es texto en un idioma y función en el otro`);
+}
+for (const l in all) for (const [k, v] of all[l]) if (v === '') bad.push(`"${k}" está vacío en ${l}`);
+
+const has = (k, where) => { for (const l in all) if (!all[l].has(k)) bad.push(`${where} usa "${k}", que no está en ${l}`); };
+for (const [, k] of read('index.html').matchAll(/data-(?:t|aria)="([^"]+)"/g)) has(k, 'index.html');
+for (const [, k] of read('game.js').matchAll(/\btxt\.([a-zA-Z]+(?:\.[a-zA-Z]+)*)(?![\w.]*\[)/g)) has(k, 'game.js');
+for (const [, k] of read('physics.js').matchAll(/ev\.push\(\['(\w+)'/g)) has('event.' + k, 'physics.js');
+for (const m of Core.MISSIONS) for (const k of ['name', 'goal', 'hint']) has(`mission.${m.id}.${k}`, 'physics.js');
+
+console.log(bad.length ? [...new Set(bad)].join('\n') : `Todo bien: ${all.es.size} textos en ${Object.keys(all).join(' y ')}.`);
+process.exit(bad.length ? 1 : 0);

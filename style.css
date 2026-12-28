@@ -15,6 +15,7 @@ h1,h2,#score{font-family:Righteous,"Avenir Next",system-ui,sans-serif;font-weigh
 #read i{display:block;height:100%;background:var(--gas)}#read .low i{background:var(--hot)}#read .low div{background:#ff6f4e55}
 #hud nav{flex:none;display:flex;gap:4px;pointer-events:auto}
 #hud nav button{width:44px;height:44px;padding:11px;background:none;border:0;color:var(--ink);border-radius:50%}
+#hud #blang{padding:0;font:700 16px Barlow,system-ui,sans-serif}
 #hud #bpause{background:var(--key);margin-left:4px}
 #msg{white-space:pre-line;text-wrap:balance;position:absolute;top:150px;left:16px;right:16px;text-align:center;font-weight:700;font-size:18px;pointer-events:none;text-shadow:0 0 8px var(--bg),0 0 3px var(--bg)}
 #ecc{position:absolute;top:132px;left:0;right:0;text-align:center;font:400 38px/1 Righteous,system-ui,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none;text-shadow:0 0 8px var(--bg)}#ecc.ok{color:var(--gas)}.ecc #msg{top:178px}
@@ -52,3 +53,4 @@ svg{width:22px;height:22px;fill:currentColor;display:block;pointer-events:none}
 #kl svg,#kr svg{width:34px;height:34px}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 @media(max-height:600px){#ecc{top:129px;font-size:28px}#keys{grid-template-rows:46px 46px}}
+@media(max-width:374px){#score{font-size:36px}#score small{font-size:.36em}}

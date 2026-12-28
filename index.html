@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Orbital</title>
-<meta name="claude:search" content="Orbital: a one-screen arcade space game for phones, in Spanish. The player steers a tiny ship with four compressed-gas jets past planets, moons, stars and black holes under Newtonian gravity, closing orbits to refuel, in an endless mode or sixteen short orbital missions rated with stars. Retro travel-poster look in deep petrol, cream and coral. Orbital mechanics, gravity slingshot, Flappy Bird style endless game.">
+<meta name="claude:search" content="Orbital: a one-screen arcade space game for phones, in Spanish and English. The player steers a tiny ship with four compressed-gas jets past planets, moons, stars and black holes under Newtonian gravity, closing orbits to refuel, in an endless mode or sixteen short orbital missions rated with stars. Retro travel-poster look in deep petrol, cream and coral. Orbital mechanics, gravity slingshot, Flappy Bird style endless game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&family=Righteous&display=swap">
 <meta name="description" content="Viajá entre planetas, lunas y estrellas usando su gravedad. Un juego simple para el teléfono.">
@@ -26,24 +26,25 @@
 </head>
 <body>
 <div id="stage">
-  <canvas id="cv" aria-label="Campo de juego"></canvas>
+  <canvas id="cv" data-aria="button.canvas"></canvas>
   <div id="hud">
     <div id="info"><div id="score"></div><div id="read"></div></div>
     <nav>
-      <button id="bfull" aria-label="Pantalla completa" hidden><svg viewBox="0 0 24 24"><path id="fpath" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <button id="bsnd" aria-label="Sonido"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path id="wave" d="M16 8q3 4 0 8M19 5q5 7 0 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-      <button id="bpause" aria-label="Pausa y menú"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+      <button id="blang" data-aria="switchTo"></button>
+      <button id="bfull" data-aria="button.fullscreen" hidden><svg viewBox="0 0 24 24"><path id="fpath" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="bsnd"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path id="wave" d="M16 8q3 4 0 8M19 5q5 7 0 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <button id="bpause" data-aria="button.pause"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
     </nav>
   </div>
   <div id="ecc" hidden></div>
   <div id="msg" role="status"></div>
   <div id="menu" class="panel">
     <h1>Orbital</h1>
-    <p>Viajá entre planetas, lunas y estrellas usando su gravedad.</p>
+    <p data-t="menu.tagline"></p>
     <div class="row">
-      <button class="go" id="bgo">Despegar<small>llegá lejos</small></button>
-      <button class="go alt" id="bmis">Misiones<small>con objetivos</small></button>
-      <button class="go alt" id="bfree">Explorar<small>sin apuro</small></button>
+      <button class="go" id="bgo"><span data-t="menu.launch"></span><small data-t="menu.launchSub"></small></button>
+      <button class="go alt" id="bmis"><span data-t="menu.missions"></span><small data-t="menu.missionsSub"></small></button>
+      <button class="go alt" id="bfree"><span data-t="menu.explore"></span><small data-t="menu.exploreSub"></small></button>
     </div>
   </div>
   <div id="over" class="panel" hidden>
@@ -51,29 +52,30 @@
     <div class="st" id="fst"></div>
     <div class="big" id="fin"></div>
     <p id="sum"></p>
-    <div class="row"><button class="go" id="bnext">Siguiente</button><button class="go" id="bagain">Otra vez</button><button class="go alt" id="bout">Inicio</button></div>
+    <div class="row"><button class="go" id="bnext" data-t="button.next"></button><button class="go" id="bagain" data-t="button.again"></button><button class="go alt" id="bout"></button></div>
   </div>
   <div id="list" class="panel" hidden>
-    <header><button id="bback" aria-label="Volver"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>Misiones</h2></header>
+    <header><button id="bback" data-aria="button.back"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2 data-t="menu.missions"></h2></header>
     <div id="ms"></div>
   </div>
   <div id="brief" class="panel" hidden>
-    <div><h2 id="bn"></h2><p id="bg1"></p><p id="bh"></p><div class="row"><button class="go" id="bstart">Empezar</button><button class="go alt" id="blist">Misiones</button></div></div>
+    <div><h2 id="bn"></h2><p id="bg1"></p><p id="bh"></p><div class="row"><button class="go" id="bstart" data-t="button.start"></button><button class="go alt" id="blist" data-t="menu.missions"></button></div></div>
   </div>
   <div id="paused" class="panel" hidden>
-    <h2>En pausa</h2>
-    <div class="row"><button class="go" id="bres">Seguir</button><button class="go alt" id="bretry">Reiniciar</button><button class="go alt" id="bquit">Inicio</button></div>
+    <h2 data-t="over.paused"></h2>
+    <div class="row"><button class="go" id="bres" data-t="button.resume"></button><button class="go alt" id="bretry" data-t="button.restart"></button><button class="go alt" id="bquit"></button></div>
   </div>
 </div>
 <div id="pad">
   <div id="keys">
-    <button id="kl" data-k="l" aria-label="Empujar a la izquierda"><svg viewBox="0 0 24 24"><path d="M17 3v18L4 12z"/></svg></button>
-    <button id="kf" data-k="f"><svg viewBox="0 0 24 24"><path d="M3 17h18L12 5z"/></svg>Acelerar</button>
-    <button id="kb" data-k="b"><svg viewBox="0 0 24 24"><path d="M3 7h18l-9 12z"/></svg>Frenar</button>
-    <button id="kr" data-k="r" aria-label="Empujar a la derecha"><svg viewBox="0 0 24 24"><path d="M7 3v18l13-9z"/></svg></button>
+    <button id="kl" data-k="l" data-aria="button.left"><svg viewBox="0 0 24 24"><path d="M17 3v18L4 12z"/></svg></button>
+    <button id="kf" data-k="f"><svg viewBox="0 0 24 24"><path d="M3 17h18L12 5z"/></svg><span data-t="button.faster"></span></button>
+    <button id="kb" data-k="b"><svg viewBox="0 0 24 24"><path d="M3 7h18l-9 12z"/></svg><span data-t="button.brake"></span></button>
+    <button id="kr" data-k="r" data-aria="button.right"><svg viewBox="0 0 24 24"><path d="M7 3v18l13-9z"/></svg></button>
   </div>
 </div>
 
+<script src="lang.js"></script>
 <script src="physics.js"></script>
 <script src="game.js"></script>
 </body>
