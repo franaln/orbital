@@ -16,6 +16,9 @@ for (const [, k] of read('index.html').matchAll(/data-(?:t|aria)="([^"]+)"/g)) h
 for (const [, k] of read('game.js').matchAll(/\btxt\.([a-zA-Z]+(?:\.[a-zA-Z]+)*)(?![\w.]*\[)/g)) has(k, 'game.js');
 for (const [, k] of read('physics.js').matchAll(/ev\.push\(\['(\w+)'/g)) has('event.' + k, 'physics.js');
 for (const m of Core.MISSIONS) for (const k of ['name', 'goal', 'hint']) has(`mission.${m.id}.${k}`, 'physics.js');
+for (const [, list] of read('game.js').matchAll(/const VISITS = (.*);/g)) for (const [, k] of list.matchAll(/'(\w+)'/g)) has('egg.' + k, 'game.js');
+for (const z of Core.MAP.ZONES) has('zone.' + z.id, 'universe.js');
+for (const p of Core.MAP.PLACES) if (p.secret) { has('egg.' + p.id, 'universe.js'); for (const id of [p.body || p.id, ...(p.moons || []).map(m => m.is)]) has('crash.' + id, 'universe.js'); } else for (const id of [p.id, ...(p.moons || []).map(m => m.is).filter(Boolean), ...(p.pair ? [p.pair.is, p.pair.name] : []), ...(p.comet ? [p.comet.is] : [])]) has('place.' + id, 'universe.js');
 
 console.log(bad.length ? [...new Set(bad)].join('\n') : `Todo bien: ${all.es.size} textos en ${Object.keys(all).join(' y ')}.`);
 process.exit(bad.length ? 1 : 0);

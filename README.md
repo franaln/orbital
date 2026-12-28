@@ -6,5 +6,13 @@ Un juego simple para el teléfono: llevá una nave entre planetas, lunas y estre
 
 **Jugar: https://franaln.github.io/orbital/**
 
-Tiene un modo infinito, donde el avance se mide en años luz, un modo "mundo libre" para explorar sin bordes y descubrir astros, y dieciséis misiones cortas con objetivos orbitales.
+Tiene un modo infinito, donde el avance se mide en años luz, un modo Explorar, que es un viaje sin apuro por lugares reales, de la Tierra al borde del universo visible, y dieciséis misiones cortas con objetivos orbitales.
 
+## Instalar como app
+
+Queda con su ícono, se abre sin la barra del navegador y funciona sin internet. Primero abrí https://franaln.github.io/orbital/ en el teléfono.
+
+- **Android (Chrome):** menú ⋮ → "Agregar a la pantalla principal" → "Instalar".
+- **iPhone (Safari):** botón Compartir → "Agregar a inicio".
+
+El récord y las estrellas se guardan en el teléfono. En iPhone, la app instalada puede empezar de cero, sin lo que hayas jugado en Safari.
