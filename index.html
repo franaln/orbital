@@ -34,17 +34,21 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 h1,h2,#score{font-family:Righteous,"Avenir Next",system-ui,sans-serif;font-weight:400;margin:0;line-height:1.05}
 #hud{z-index:1;position:absolute;inset:10px 14px auto;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
 #score{font-size:44px;white-space:nowrap}#score small{font-size:.42em}#fin small{display:block;font-size:.3em;margin-top:4px}
-#read{font-size:14px;color:var(--dim);line-height:1.35;font-variant-numeric:tabular-nums}
-#read .v{font:400 28px/1.15 Righteous,system-ui,sans-serif;color:var(--ink)}#read .v small{font:500 14px Barlow,system-ui,sans-serif;color:var(--dim)}
-#read .bad{color:var(--hot);font-weight:700}
+#read{font-weight:700;font-size:18px;line-height:1.4;font-variant-numeric:tabular-nums}
+#read b{display:block;font-size:16px;line-height:1.3;margin-bottom:2px}
+#read .gas{display:flex;align-items:center;gap:8px}#read .gas div{width:120px;height:9px;border-radius:5px;background:#ffffff2e;overflow:hidden}
+#read i{display:block;height:100%;background:var(--gas)}#read .low i{background:var(--hot)}#read .low div{background:#ff6f4e55}
 #hud nav{display:flex;gap:4px;pointer-events:auto}
 #hud nav button{width:44px;height:44px;padding:11px;background:none;border:0;color:var(--ink);border-radius:50%}
 #msg{position:absolute;top:150px;left:16px;right:16px;text-align:center;font-weight:700;font-size:18px;pointer-events:none;text-shadow:0 0 8px var(--bg),0 0 3px var(--bg)}
+#ecc{position:absolute;top:132px;left:0;right:0;text-align:center;font:400 38px/1 Righteous,system-ui,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none;text-shadow:0 0 8px var(--bg)}#ecc.ok{color:var(--gas)}.ecc #msg{top:178px}
+#sum{white-space:pre-line}#sum b{color:#f2c983}
 #msg.bad{color:var(--hot)}
 .panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:7vh 24px 18px;border:0}
 .panel h1{font-size:clamp(44px,14vw,64px)}
 .panel h2{font-size:38px}
 .panel p{margin:8px 0 0;max-width:34ch}
+#menu,#list{padding-bottom:max(18px,env(safe-area-inset-bottom,0px))}
 #menu ul{list-style:none;margin:auto 0 0;padding:0;max-width:380px;display:grid;gap:5px;font-size:15px;line-height:1.3;text-shadow:0 0 6px var(--bg)}
 #over,#paused{background:rgb(var(--dark)/.85);justify-content:center;padding-block:18px}
 #over .big{font:400 92px/1 Righteous,system-ui,sans-serif;margin-top:14px}
@@ -65,10 +69,6 @@ h1,h2,#score{font-family:Righteous,"Avenir Next",system-ui,sans-serif;font-weigh
 #brief>div{background:rgb(var(--dark)/.93);border-radius:22px;padding:16px 18px 18px;max-width:440px;width:100%}
 #brief h2{font-size:28px}#brief #bg1{font-weight:700;font-size:17px;max-width:none}#brief #bh{color:var(--dim);font-size:15px;max-width:none}
 #pad{flex:none;background:var(--deep);padding:8px 12px max(14px,env(safe-area-inset-bottom,0px))}
-#tank{display:flex;align-items:center;gap:10px;max-width:520px;margin:0 auto 8px;font-size:14px;color:var(--dim)}
-#tank div{flex:1;height:10px;border-radius:5px;background:var(--key);overflow:hidden}
-#tank i{display:block;height:100%;width:100%;background:var(--gas);border-radius:5px;transform-origin:left}
-#tank.low i{background:var(--hot)}
 #keys{display:grid;grid-template:62px 62px/1fr 1fr 1fr;gap:8px;max-width:520px;margin:auto}
 #keys button{border:0;border-radius:18px;background:var(--key);color:var(--ink);font:700 14px/1 Barlow,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;touch-action:none;box-shadow:inset 0 -4px var(--edge)}
 #keys button.tip{box-shadow:0 0 0 3px var(--gas)}
@@ -77,7 +77,7 @@ h1,h2,#score{font-family:Righteous,"Avenir Next",system-ui,sans-serif;font-weigh
 svg{width:22px;height:22px;fill:currentColor;display:block;pointer-events:none}
 #kl svg,#kr svg{width:34px;height:34px}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-@media(max-height:600px){#keys{grid-template-rows:46px 46px}#menu ul li:nth-child(n+3){display:none}}
+@media(max-height:600px){#ecc{top:120px;font-size:28px}#keys{grid-template-rows:46px 46px}#menu ul li:nth-child(n+3){display:none}}
 </style>
 </head>
 <body>
@@ -91,6 +91,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
       <button id="bpause" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
     </nav>
   </div>
+  <div id="ecc" hidden></div>
   <div id="msg" role="status"></div>
   <div id="menu" class="panel">
     <h1>Orbital</h1>
@@ -123,7 +124,6 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
   </div>
 </div>
 <div id="pad">
-  <div id="tank"><span>Gas</span><div><i id="gas"></i></div></div>
   <div id="keys">
     <button id="kl" data-k="l" aria-label="Empujar a la izquierda"><svg viewBox="0 0 24 24"><path d="M17 3v18L4 12z"/></svg></button>
     <button id="kf" data-k="f"><svg viewBox="0 0 24 24"><path d="M3 17h18L12 5z"/></svg>Acelerar</button>
@@ -281,7 +281,7 @@ const Core = (() => {
   const MISSIONS = [
     { id: 'escape', name: 'Escapar', goal: 'Salí del círculo punteado', hint: 'Acelerar en el sentido en que ya vas es lo que más energía suma.',
       tank: 1.5, stars: [0.5, 0.75], view: [0, 20, 560, 640], lim: 420, start: ring(E32, 78), sys: () => [planet(0, 0, 32)], marks: [{ sys: 0, r: 260 }], done: g => from(g, 0) > 260 },
-    { id: 'circular', name: 'Circularizar', goal: 'Dejá la órbita casi redonda: e menor que 0,1', hint: 'Estás en el punto más lejano, donde vas más lento. Un empujón ahí sube el punto opuesto.',
+    { id: 'circular', name: 'Circularizar', goal: 'Dejá la órbita casi redonda: e menor que 0.1', hint: 'Estás en el punto más lejano, donde vas más lento. Un empujón ahí sube el punto opuesto.',
       tank: 1.5, stars: [0.5, 0.78], view: [30, 10, 440, 520], lim: 420, start: { x: 170, y: 0, vx: 0, vy: Math.sqrt(E32 / 170 * .45) }, sys: () => [planet(0, 0, 32, 'rock', 5.5, 1)], marks: [], hold: 1,
       done: (g, dt) => { const q = elements(g); return hold(g, q.E < 0 && q.e < .1, dt); } },
     { id: 'subir', name: 'Subir de órbita', goal: 'Quedá orbitando dentro de la franja', hint: 'Son dos empujones: uno abajo para llegar a la franja y otro arriba para quedarte.',
@@ -411,7 +411,7 @@ const $ = id => document.getElementById(id), cv = $('cv'), c = cv.getContext('2d
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const load = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-const num = (n, d = 0) => n.toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const num = (n, d = 0) => n.toFixed(d); // con punto decimal
 const ly = n => `${num(n, 1)} <small>años luz</small>`;
 const INK = '#fbeed3', BG = '#1f242f', HOT = '#ff6f4e', GAS = '#8fe0c8';
 let W = 1, H = 1, z = 1, dpr = 1, g, mode = 'menu', cam = { x: 0, y: 0 }, bits = [], acc = 0, last = 0, msgT = 0, overAt = 0;
@@ -423,7 +423,7 @@ const inp = { l: 0, r: 0, f: 0, b: 0 };
 const stars = Array.from({ length: 130 }, (_, i) => ({ x: Math.random(), y: Math.random(), r: .5 + Math.random() * 1.3, d: .05 + (i % 3) * .09 }));
 function size() {
   dpr = Math.min(2, devicePixelRatio || 1); W = $('stage').clientWidth; H = $('stage').clientHeight;
-  cv.width = W * dpr; cv.height = H * dpr;
+  const w = Math.round(W * dpr), h = Math.round(H * dpr); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } // cambiar el tamaño borra el dibujo
 }
 const ro = new ResizeObserver(size); ro.observe($('stage')); size();
 
@@ -451,6 +451,8 @@ const sfx = { warn: () => { tone(330); tone(330, .16); }, pass: () => tone(520),
 /* ---- Estado ---- */
 function say(t, bad, secs = 1.8) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; msgT = secs; }
 function show() {
+  const h = H; $('pad').hidden = mode === 'menu' || mode === 'list'; size(); // los controles aparecen recién al arrancar
+  if (mode === 'play') cam.y += (h - H) / 2 / z; // al achicarse la vista, el planeta no salta
   $('menu').hidden = mode !== 'menu'; $('over').hidden = mode !== 'over'; $('paused').hidden = mode !== 'pause'; $('list').hidden = mode !== 'list'; $('brief').hidden = mode !== 'brief';
   $('hud').hidden = mode === 'list'; $('info').style.visibility = mode === 'menu' || mode === 'over' ? 'hidden' : ''; $('bpause').style.visibility = mode === 'play' ? '' : 'hidden';
 }
@@ -497,7 +499,7 @@ function die() {
   $('why').textContent = g.deadKind === 'lost' ? 'Te perdiste en el espacio' : g.deadKind === 'hole' ? 'Te tragó un agujero negro' : 'Chocaste con ' + g.dead;
   $('fin').innerHTML = ly(far);
   const pl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
-  $('sum').textContent = `${pl(g.passed, 'astro superado', 'astros superados')} y ${pl(g.laps, 'órbita', 'órbitas')}. ` + (rec ? '¡Récord nuevo!' : 'Récord: ' + num(best, 1) + ' años luz.');
+  $('sum').innerHTML = `${pl(g.passed, 'astro superado', 'astros superados')} y ${pl(g.laps, 'órbita', 'órbitas')}\n` + (rec ? '<b>¡Récord nuevo!</b>' : `Récord: ${num(best, 1)} años luz`);
   if (g.m) $('sum').textContent = g.m.goal + '.';
   finish(); $('msg').textContent = '';
 }
@@ -718,12 +720,11 @@ function frame(ms) {
   const ty = mode === 'menu' ? 0 : (bound ? d.y * .65 + g.s.y * .35 + 110 : g.s.y + 130);
   if (g.m) { const [vx, vy, vw, vh] = g.m.view; z = Math.min(W / vw, H / vh); cam.x = vx; cam.y = vy; } else z = Math.max(.55, Math.min(W / 430, H / 620));
   const k = g.m ? 0 : 1 - Math.exp(-dt * 2.6); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
-  $('score').style.display = g.m ? 'none' : ''; $('score').innerHTML = ly(Math.floor(Core.dist(g) * 10) / 10); $('gas').style.transform = `scaleX(${g.gas})`; $('tank').className = g.gas < .25 ? 'low' : '';
-  const alt = el.r - d.R, low = el.low - d.R;
-  $('read').innerHTML = (g.m ? `<b style="color:${INK};font-size:16px">${g.m.goal}</b><br>` : '')
-    + `<div class="v">${num(Core.inC(Math.hypot(g.s.vx, g.s.vy)), 1)} c <small>velocidad</small></div>Escape: ${num(Core.inC(el.vesc), 1)} c (${el.E < 0 ? 'en órbita' : 'de paso'})`
-    + `<br>Altura: ${num(alt)}${el.out ? '' : `, <span class="${low < Core.SHIP ? 'bad' : ''}">mínima ${num(low)}</span>`}`
-    + (g.m && g.m.id === 'circular' ? `<br>e = ${num(el.e, 2)}` : '');
+  $('score').style.display = g.m ? 'none' : ''; $('score').innerHTML = ly(Math.floor(Core.dist(g) * 10) / 10);
+  $('read').innerHTML = (g.m ? `<b>${g.m.goal}</b>` : '') + `vel = ${num(Core.inC(Math.hypot(g.s.vx, g.s.vy)), 1)} c`
+    + `<div class="gas${g.gas < .25 ? ' low' : ''}">gas <div><i style="width:${g.gas * 100}%"></i></div></div>`;
+  const ecc = !!g.m && g.m.id === 'circular' && mode !== 'over'; $('ecc').hidden = !ecc; $('stage').classList.toggle('ecc', ecc); // en esa misión, e va grande y al centro
+  if (ecc) { $('ecc').textContent = `e = ${num(el.e, 2)}`; $('ecc').className = el.e < .1 ? 'ok' : ''; }
   draw(ms / 1000);
 }
 fresh(); show(); requestAnimationFrame(frame);
