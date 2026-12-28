@@ -1,7 +1,7 @@
 /* Permite jugar sin internet. Con conexión siempre se busca la última versión, así que
    después de un push no hay que cambiar nada acá; la copia guardada es solo el respaldo. */
-const CACHE = 'orbital-1';
-const FILES = ['./', 'manifest.webmanifest', 'img/icono-192.png', 'img/icono-512.png', 'img/icono-180.png'];
+const CACHE = 'orbital-2';
+const FILES = ['./', 'style.css', 'physics.js', 'game.js', 'manifest.webmanifest', 'img/icono-192.png', 'img/icono-512.png', 'img/icono-180.png'];
 const FONTS = 'https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&family=Righteous&display=swap';
 
 async function fonts(cache) { // las letras son opcionales: si fallan, el juego usa las del teléfono
