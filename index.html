@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&family=Righteous&display=swap">
 <meta name="description" content="Viajá entre planetas, lunas y estrellas usando su gravedad. Un juego simple para el teléfono.">
-<meta name="theme-color" content="#0f2b30">
+<meta name="theme-color" content="#1f242f">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://franaln.github.io/orbital/">
 <meta property="og:title" content="Orbital">
@@ -23,7 +23,7 @@
 <link rel="icon" href="img/icono-192.png">
 <link rel="apple-touch-icon" href="img/icono-180.png">
 <style>
-:root{color-scheme:dark;--bg:#0f2b30;--deep:#0a1f23;--ink:#fbeed3;--dim:#a9c0b8;--hot:#ff6f4e;--gas:#8fe0c8}
+:root{color-scheme:dark;--bg:#1f242f;--dark:22 25 33;--deep:rgb(var(--dark));--key:#303849;--edge:#262c39;--ink:#fbeed3;--dim:#a9c0b8;--hot:#ff6f4e;--gas:#8fe0c8}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Barlow,"Avenir Next",system-ui,sans-serif;overflow:hidden;
@@ -46,33 +46,33 @@ h1,h2,#score{font-family:Righteous,"Avenir Next",system-ui,sans-serif;font-weigh
 .panel h2{font-size:38px}
 .panel p{margin:8px 0 0;max-width:34ch}
 #menu ul{list-style:none;margin:auto 0 0;padding:0;max-width:380px;display:grid;gap:5px;font-size:15px;line-height:1.3;text-shadow:0 0 6px var(--bg)}
-#over,#paused{background:#0a1f23d9;justify-content:center;padding-block:18px}
+#over,#paused{background:rgb(var(--dark)/.85);justify-content:center;padding-block:18px}
 #over .big{font:400 92px/1 Righteous,system-ui,sans-serif;margin-top:14px}
 .go{margin-top:18px;min-height:52px;padding:0 30px;border:0;border-radius:26px;background:var(--hot);color:#2b0f08;font:700 18px Barlow,system-ui,sans-serif;cursor:pointer}
 #menu .row{display:flex;gap:10px;justify-content:center}
-.alt{background:#1c444a;color:var(--ink)}
+.alt{background:var(--key);color:var(--ink)}
 .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}.row .go{margin:0;padding:0 24px}
-.st{display:inline-flex;gap:3px;color:#f2c983}.st svg{width:20px;height:20px}.st .no{color:#2d5a60}
+.st{display:inline-flex;gap:3px;color:#f2c983}.st svg{width:20px;height:20px}.st .no{color:#ffffff2b}
 #fst{margin-top:18px}#fst svg{width:52px;height:52px}
 #list{background:var(--bg);padding:14px 16px 0;cursor:auto;align-items:stretch}
 #list header{display:flex;align-items:center;gap:6px;max-width:560px;width:100%;margin:0 auto 8px}
 #list header button{width:44px;height:44px;padding:11px;border:0;background:none;color:var(--ink)}
 #list h2{font-size:30px}
 #ms{overflow-y:auto;touch-action:pan-y;flex:1;min-height:0;max-width:560px;width:100%;margin:0 auto;padding-bottom:16px;display:flex;flex-direction:column;gap:8px}
-#ms button{flex:none;display:grid;grid-template:auto auto/minmax(0,1fr) auto;gap:2px 10px;align-items:center;text-align:left;min-height:60px;padding:9px 16px;border:0;border-radius:16px;background:#1a3f45;color:var(--ink);font:500 14px/1.3 Barlow,system-ui,sans-serif;touch-action:pan-y;cursor:pointer}
+#ms button{flex:none;display:grid;grid-template:auto auto/minmax(0,1fr) auto;gap:2px 10px;align-items:center;text-align:left;min-height:60px;padding:9px 16px;border:0;border-radius:16px;background:var(--key);color:var(--ink);font:500 14px/1.3 Barlow,system-ui,sans-serif;touch-action:pan-y;cursor:pointer}
 #ms b{font-size:17px}#ms .st{grid-area:1/2/3/3}#ms span{color:var(--dim)}
 #brief{justify-content:flex-end;padding-bottom:16px}
-#brief>div{background:#0a1f23ee;border-radius:22px;padding:16px 18px 18px;max-width:440px;width:100%}
+#brief>div{background:rgb(var(--dark)/.93);border-radius:22px;padding:16px 18px 18px;max-width:440px;width:100%}
 #brief h2{font-size:28px}#brief #bg1{font-weight:700;font-size:17px;max-width:none}#brief #bh{color:var(--dim);font-size:15px;max-width:none}
 #pad{flex:none;background:var(--deep);padding:8px 12px max(14px,env(safe-area-inset-bottom,0px))}
 #tank{display:flex;align-items:center;gap:10px;max-width:520px;margin:0 auto 8px;font-size:14px;color:var(--dim)}
-#tank div{flex:1;height:10px;border-radius:5px;background:#1c444a;overflow:hidden}
+#tank div{flex:1;height:10px;border-radius:5px;background:var(--key);overflow:hidden}
 #tank i{display:block;height:100%;width:100%;background:var(--gas);border-radius:5px;transform-origin:left}
 #tank.low i{background:var(--hot)}
 #keys{display:grid;grid-template:62px 62px/1fr 1fr 1fr;gap:8px;max-width:520px;margin:auto}
-#keys button{border:0;border-radius:18px;background:#1c444a;color:var(--ink);font:700 14px/1 Barlow,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;touch-action:none;box-shadow:inset 0 -4px #14353a}
+#keys button{border:0;border-radius:18px;background:var(--key);color:var(--ink);font:700 14px/1 Barlow,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;touch-action:none;box-shadow:inset 0 -4px var(--edge)}
 #keys button.tip{box-shadow:0 0 0 3px var(--gas)}
-#keys button.on{background:var(--gas);color:#0a1f23;box-shadow:none}
+#keys button.on{background:var(--gas);color:var(--deep);box-shadow:none}
 #kl,#kr{grid-row:1/3}#kl{grid-column:1}#kf,#kb{grid-column:2}#kr{grid-column:3;grid-row:1/3}#kf{grid-row:1}#kb{grid-row:2}
 svg{width:22px;height:22px;fill:currentColor;display:block;pointer-events:none}
 #kl svg,#kr svg{width:34px;height:34px}
@@ -413,7 +413,7 @@ const load = k => { try { return localStorage.getItem(k); } catch { return null;
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const num = (n, d = 0) => n.toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
 const ly = n => `${num(n, 1)} <small>años luz</small>`;
-const INK = '#fbeed3', BG = '#0f2b30', HOT = '#ff6f4e', GAS = '#8fe0c8';
+const INK = '#fbeed3', BG = '#1f242f', HOT = '#ff6f4e', GAS = '#8fe0c8';
 let W = 1, H = 1, z = 1, dpr = 1, g, mode = 'menu', cam = { x: 0, y: 0 }, bits = [], acc = 0, last = 0, msgT = 0, overAt = 0;
 let best = +load('periapsis.al') || 0, mute = load('periapsis.mute') === '1';
 let mis = {}; try { mis = JSON.parse(load('periapsis.misiones')) || {}; } catch {}
@@ -622,8 +622,22 @@ function puff(ux, uy, f) { // el gas sale para el lado contrario al empuje; f = 
   const a = (Math.random() - .5) * .5, cx = ux * Math.cos(a) - uy * Math.sin(a), cy = ux * Math.sin(a) + uy * Math.cos(a), v = (110 + Math.random() * 60) * (.45 + .55 * f);
   bits.push({ x: g.s.x + ux * 8, y: g.s.y + uy * 8, vx: g.s.vx + cx * v, vy: g.s.vy + cy * v, l: .4, m: .4, r: (1.5 + Math.random() * 2) * (.5 + .6 * f), c: '#e9f7ef' });
 }
+// Regiones del modo infinito: cada 25 años luz el fondo termina de pasar, muy de a poco, al color siguiente.
+const SKY = [[31, 36, 47], [15, 43, 48], [15, 35, 62], [36, 30, 66], [54, 26, 46]], REGION = 25;
+function sky() {
+  const u = g.m ? 0 : Core.dist(g) / REGION, i = Math.floor(u), q = u - i, k = q * q * (3 - 2 * q), a = SKY[i % SKY.length], b = SKY[(i + 1) % SKY.length];
+  return a.map((v, n) => Math.round(v + (b[n] - v) * k));
+}
+let shown = '';
+function paint() { // el fondo tiñe también la parte de abajo y los botones
+  const s = sky(), rgb = k => s.map(v => Math.round(v * k)), css = `rgb(${s})`; if (css === shown) return css;
+  const set = (n, v) => document.documentElement.style.setProperty(n, v);
+  set('--bg', css); set('--dark', rgb(.7).join(' ')); set('--key', `rgb(${rgb(1.55)})`); set('--edge', `rgb(${rgb(1.22)})`);
+  document.querySelector('meta[name=theme-color]').content = css;
+  return shown = css;
+}
 function draw(now) {
-  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = BG; c.fillRect(0, 0, W, H);
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = paint(); c.fillRect(0, 0, W, H);
   for (const s of stars) { const m = (v, n) => (v % n + n) % n; c.globalAlpha = .25 + s.d * 2.2; c.fillStyle = INK; c.fillRect(m(s.x * W - cam.x * z * s.d, W), m(s.y * H + cam.y * z * s.d, H), s.r, s.r); }
   c.globalAlpha = 1;
   c.setLineDash([3, 12]); c.strokeStyle = '#ff6f4e88'; c.lineWidth = 2; // bordes del corredor

@@ -8,8 +8,8 @@
   "scope": "./",
   "display": "fullscreen",
   "orientation": "portrait",
-  "background_color": "#0f2b30",
-  "theme_color": "#0f2b30",
+  "background_color": "#1f242f",
+  "theme_color": "#1f242f",
   "categories": ["games"],
   "icons": [
     { "src": "img/icono-192.png", "sizes": "192x192", "type": "image/png" },
