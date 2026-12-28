@@ -1,3 +1,5 @@
+<img src="img/vista.png" alt="" height="300px">
+
 # Orbital
 
 Un juego simple para el teléfono: llevá una nave entre planetas, lunas y estrellas usando su gravedad y chorros de gas, sin chocar.
