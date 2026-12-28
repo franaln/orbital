@@ -9,7 +9,7 @@ const Core = (() => {
   const K = 2.84, JET = 75, BURN = 1 / 6, DT = 1 / 240, SHIP = 5, NEAR = 240, FAR = 420, LANE = 540, BACK = 1000, LOST = 8, LY = 138;
   // Avance en años luz: la separación media entre astros (unas 585 u) equivale a los 4,2 años luz del Sol a Próxima Centauri.
   // Se mide el punto más lejano alcanzado, desde el borde de la órbita inicial: dar vueltas o retroceder no suma ni resta.
-  const dist = g => Math.max(0, g.top - 90) / LY;
+  const dist = g => Math.max(0, (g.open ? Math.hypot(g.s.x, g.s.y) : g.top) - 90) / LY; // en el mundo libre, distancia a la Tierra
   // Velocidad en múltiplos de c, coherente con esa escala si un segundo de juego es un mes de viaje (c = 1 año luz por año).
   const inC = v => v * 12 / LY;
   // Dificultad del modo infinito: 1 al despegar, 0 desde el astro 9.
@@ -78,7 +78,8 @@ const Core = (() => {
     const add = (kind, R, gm, o, more) => { const b = { kind, R, gm, o, sys, x: 0, y: 0, hue: Math.floor(r() * 4), id: r(), ...more }; sys.bodies.push(b); return b; };
     const sat = (kind, R, gm, a, e) => add(kind, R, gm, orbit(sys.gm, a, e, u(0, 6.28), u(0, 6.28), dir()));
     if (pick === 'home' || pick === 'rock' || pick === 'moon') {
-      const R = pick === 'home' ? 32 : u(27 + 7 * ease(i), 40); sys.R = R; sys.gm = mass(5.5, R); add('rock', R, sys.gm, null);
+      const R = pick === 'home' ? 32 : u(27 + 7 * ease(i), 40); sys.R = R; sys.gm = mass(5.5, R); add('rock', R, sys.gm, null, pick === 'home' && { earth: true, name: 'la Tierra' });
+      if (pick === 'home') sys.bodies.push({ kind: 'moon', luna: true, name: 'la Luna', R: 5, gm: mass(3.3, 5), o: orbit(sys.gm, 136, 0, 0, 2.2, 1), sys, x: 0, y: 0, hue: 0, id: .37 }); // siempre igual, sin sorteo; a 136 y no a 122, donde la resonancia 2:1 deformaba la órbita de la nave
       if (pick === 'moon') { const m = u(8, 12); sat('moon', m, mass(3.3, m), u(3.3, 4) * R, u(0, .15)); }
       else if (i > 3) sat('sat', 7, 0, u(2.6, 3.4) * R, u(0, .2));
     } else if (pick === 'gas') {
@@ -96,7 +97,7 @@ const Core = (() => {
     } else if (pick === 'dwarf') {
       sys.R = 10; sys.gm = 1.5e6; add('dwarf', 10, sys.gm, null); sat('ast', 8, 0, u(120, 150), u(.1, .3));
     } else if (pick === 'hole') {
-      sys.R = 13; sys.gm = 2.4e6; add('hole', 13, sys.gm, null, { rs: 10 });
+      sys.R = 13; sys.gm = 3.6e6; add('hole', 13, sys.gm, null, { rs: 10 });
     } else {
       const R1 = u(30, 36), R2 = u(22, 27), g1 = mass(4, R1), g2 = mass(4, R2), a = 2.4 * (R1 + R2), m0 = u(0, 6.28);
       sys.gm = g1 + g2; sys.R = a * .7;
@@ -139,6 +140,7 @@ const Core = (() => {
       const v = u(55, 75) + 25 * h, cx = u(-160, 160), x0 = from * u(400, 560), phi = up * Math.acos((x0 - cx) / a);
       const o = orbit(v * v * a, a, 0, 0, 0, from * up); o.m0 = phi - o.w * s.t;
       g.rocks.push({ kind: 'ast', R: u(8, 13), gm: 0, o, sys: { x: cx, y: y - up * a }, x: x0, y, hue: Math.floor(u(0, 4)), id: g.r2(), from });
+      const b = g.rocks[g.rocks.length - 1]; if (b.id < .05) b.name = 'el asteroide B-612';
       if (g.seen++ < 3) g.ev.push(['Asteroide: esquivalo', 'warn']);
       gather(g);
     }
@@ -232,6 +234,32 @@ const Core = (() => {
   const SOFT = .1, RAMP = 1;
   const throttle = (now, dir, dt) => !dir ? 0 : Math.sign(now) !== dir ? dir * SOFT : dir * Math.min(1, Math.abs(now) + (1 - SOFT) * dt / RAMP);
 
+  /* Mundo libre: una cuadrícula infinita con un astro por casilla, corrido un poco al azar, o una nebulosa.
+     Cada casilla se sortea con su propia semilla, así que al volver a un lugar está lo mismo.
+     Cerca de la Tierra hay planetas y lunas; los astros más bravos aparecen al alejarse, para cualquier lado. */
+  const CELL = 760, REACH = 1400;
+  const pickOf = (a, k) => a[Math.floor(k * a.length)];
+  const TYPE = { rock: 'Planeta rocoso', gas: 'Gigante gaseoso', star: 'Estrella', dwarf: 'Enana blanca', hole: 'Agujero negro' };
+  const HEAD = ['Al', 'Be', 'Cor', 'Da', 'Eri', 'Ga', 'Is', 'Ke', 'Lu', 'Mi', 'Nor', 'Or', 'Ra', 'Si', 'Tau', 'Ur', 'Ve', 'Za'], TAIL = ['ra', 'len', 'mia', 'dor', 'nis', 'ven', 'tar', 'lia', 'rus', 'bel', 'xa', 'zan', 'thea', 'gol', 'rion'];
+  function newFree(seed) {
+    const g = newGame(seed), home = g.systems[0];
+    Object.assign(g, { open: true, seed, home, cells: new Map([['0,0', home]]), found: 0, clouds: [], gaps: [] });
+    explore(g); return g;
+  }
+  function cell(g, i, j) {
+    const key = i + ',' + j; if (g.cells.has(key)) return g.cells.get(key);
+    const r = rng(Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ g.seed), far = Math.hypot(i, j), u = (a, b) => a + (b - a) * r(), x = i * CELL + u(-60, 60), y = j * CELL + u(-60, 60);
+    const q = far > 1.5 && r() < .2 ? { x, y, R: u(130, 175), hue: Math.floor(u(0, 3)), id: r() } : makeSystem(far < 1.5 ? 2 + Math.round(r()) : Math.round(3 + far * 1.5), y, r);
+    q.x = x; if (q.bodies) q.name = `${TYPE[q.bodies[0].kind]}${q.bodies[0].o ? ' doble' : ''}: ${pickOf(HEAD, r())}${pickOf(TAIL, r())} ${2 + Math.floor(r() * 8)}`;
+    g.cells.set(key, q); return q;
+  }
+  function explore(g) { // deja activas las casillas cercanas a la nave
+    const s = g.s, near = []; if (g.at && Math.hypot(s.x - g.at[0], s.y - g.at[1]) < 100) return;
+    g.at = [s.x, s.y]; const i = Math.round(s.x / CELL), j = Math.round(s.y / CELL);
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const q = cell(g, i + a, j + b); if (Math.hypot(q.x - s.x, q.y - s.y) < REACH) near.push(q); }
+    g.systems = near.filter(q => q.bodies); g.clouds = near.filter(q => !q.bodies); gather(g);
+  }
+
   // Un paso de juego. inp: {l, r, f, b}. Los chorros empujan según hacia dónde va la nave.
   function tick(g, inp, dt = DT) {
     const s = g.s, sp = Math.hypot(s.vx, s.vy);
@@ -243,7 +271,7 @@ const Core = (() => {
     g.jf = f; g.jl = l;
     step(s, g.bodies, (g.hx * f - g.hy * l) * JET, (g.hy * f + g.hx * l) * JET, dt); drag(s, g.clouds, dt);
     const h = hit(s, g.bodies);
-    if (h) { g.dead = NAME[h.kind]; g.deadKind = h.kind; return; }
+    if (h) { g.dead = h.name || NAME[h.kind]; g.deadKind = h.kind; return; }
 
     for (const b of g.bodies) if (b.kind === 'station' && Math.hypot(b.x - s.x, b.y - s.y) < b.R + 10) {
       b.sys.bodies = b.sys.bodies.filter(q => q !== b); g.bodies = g.bodies.filter(q => q !== b); g.got++; // solo hay en la misión del encuentro
@@ -272,13 +300,18 @@ const Core = (() => {
       else if (d.laps === 1) { g.gas = 1; g.laps++; g.ev.push(['¡Órbita completa! Tanque lleno', 'lap']); }
       else { g.gas = Math.min(1, g.gas + .3); g.ev.push(['Otra vuelta: un poco de gas', 'tank']); }
     }
+    if (g.open) { // sin bordes ni metas: solo se anotan los astros por los que pasás cerca
+      if (d.i && !d.seen && Math.hypot(dx, dy) < Math.sqrt(d.gm / JET) + 40) { d.seen = true; g.found++; g.ev.push([d.name, 'found']); }
+      g.top = Math.max(g.top, Math.hypot(s.x, s.y)); explore(g); fog(g); return;
+    }
     for (const q of g.systems) if (!q.passed && s.y > q.y + q.R + 60) { q.passed = true; g.passed++; g.ev.push(['', 'pass']); }
     g.top = Math.max(g.top, s.y);
     g.lost = Math.abs(s.x) > LANE || s.y < g.top - BACK ? g.lost + dt : 0;
     if (g.lost > LOST) { g.dead = 'lost'; g.deadKind = 'lost'; }
     fill(g); cross(g);
-    if (!g.fog && g.clouds.some(q => Math.hypot(q.x - s.x, q.y - s.y) < q.R)) { g.fog = true; g.ev.push(['Nebulosa: se ve poco y te frena', 'pass']); }
+    fog(g);
   }
+  function fog(g) { if (!g.fog && g.clouds.some(q => Math.hypot(q.x - g.s.x, q.y - g.s.y) < q.R)) { g.fog = true; g.ev.push(['Nebulosa: se ve poco y te frena', 'pass']); } }
   // Futuro sin tocar nada: la misma física, con paso más grueso.
   function predict(g, secs, dt = 1 / 90) {
     const s = { ...g.s }, pts = []; let h = null;
@@ -307,6 +340,6 @@ const Core = (() => {
     if (low < d.R + 18 && tp > .5 && q.r < 330) return (d.x - s.x) * s.vy - (d.y - s.y) * s.vx > 0 ? 'l' : 'r'; // astro a la derecha: empujar a la izquierda
     return low > d.R + 12 && low < 150 && q.r < 200 && tp < .5 && tp > -1.2 ? 'brake' : null;
   }
-  return { tailLen, inTail, hard, dist, inC, tip, throttle, newGame, newMission, MISSIONS, starsFor, tick, predict, elements, place, step, kepler, orbit, mass, gravity, DT, JET, LANE, BACK, LOST, SHIP, LY };
+  return { tailLen, inTail, hard, dist, inC, tip, throttle, newGame, newFree, newMission, MISSIONS, starsFor, tick, predict, elements, place, step, kepler, orbit, mass, gravity, DT, JET, LANE, BACK, LOST, SHIP, LY };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
