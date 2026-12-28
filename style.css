@@ -13,8 +13,9 @@ h1,h2,#score{font-family:Righteous,"Avenir Next",system-ui,sans-serif;font-weigh
 #read b{display:block;font-size:16px;line-height:1.3;margin-bottom:2px}
 #read .gas{display:flex;align-items:center;gap:8px}#read .gas div{width:120px;height:9px;border-radius:5px;background:#ffffff2e;overflow:hidden}
 #read i{display:block;height:100%;background:var(--gas)}#read .low i{background:var(--hot)}#read .low div{background:#ff6f4e55}
-#hud nav{display:flex;gap:4px;pointer-events:auto}
+#hud nav{flex:none;display:flex;gap:4px;pointer-events:auto}
 #hud nav button{width:44px;height:44px;padding:11px;background:none;border:0;color:var(--ink);border-radius:50%}
+#hud #bpause{background:var(--key);margin-left:4px}
 #msg{position:absolute;top:150px;left:16px;right:16px;text-align:center;font-weight:700;font-size:18px;pointer-events:none;text-shadow:0 0 8px var(--bg),0 0 3px var(--bg)}
 #ecc{position:absolute;top:132px;left:0;right:0;text-align:center;font:400 38px/1 Righteous,system-ui,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none;text-shadow:0 0 8px var(--bg)}#ecc.ok{color:var(--gas)}.ecc #msg{top:178px}
 #sum{white-space:pre-line}#sum b{color:#f2c983}
@@ -52,4 +53,4 @@ h1,h2,#score{font-family:Righteous,"Avenir Next",system-ui,sans-serif;font-weigh
 svg{width:22px;height:22px;fill:currentColor;display:block;pointer-events:none}
 #kl svg,#kr svg{width:34px;height:34px}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-@media(max-height:600px){#ecc{top:120px;font-size:28px}#keys{grid-template-rows:46px 46px}#menu ul li:nth-child(n+3){display:none}}
+@media(max-height:600px){#ecc{top:129px;font-size:28px}#keys{grid-template-rows:46px 46px}#menu ul li:nth-child(n+3){display:none}}

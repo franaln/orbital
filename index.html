@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Orbital</title>
-<meta name="claude:search" content="Orbital: a one-screen arcade space game for phones, in Spanish. The player steers a tiny ship with four compressed-gas jets past planets, moons, stars and black holes under Newtonian gravity, closing orbits to refuel, in an endless mode or ten short orbital missions rated with stars. Retro travel-poster look in deep petrol, cream and coral. Orbital mechanics, gravity slingshot, Flappy Bird style endless game.">
+<meta name="claude:search" content="Orbital: a one-screen arcade space game for phones, in Spanish. The player steers a tiny ship with four compressed-gas jets past planets, moons, stars and black holes under Newtonian gravity, closing orbits to refuel, in an endless mode or sixteen short orbital missions rated with stars. Retro travel-poster look in deep petrol, cream and coral. Orbital mechanics, gravity slingshot, Flappy Bird style endless game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&family=Righteous&display=swap">
 <meta name="description" content="Viajá entre planetas, lunas y estrellas usando su gravedad. Un juego simple para el teléfono.">
@@ -32,7 +32,7 @@
     <nav>
       <button id="bfull" aria-label="Pantalla completa" hidden><svg viewBox="0 0 24 24"><path id="fpath" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button id="bsnd" aria-label="Sonido"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path id="wave" d="M16 8q3 4 0 8M19 5q5 7 0 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-      <button id="bpause" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+      <button id="bpause" aria-label="Pausa y menú"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
     </nav>
   </div>
   <div id="ecc" hidden></div>
@@ -60,11 +60,11 @@
     <div id="ms"></div>
   </div>
   <div id="brief" class="panel" hidden>
-    <div><h2 id="bn"></h2><p id="bg1"></p><p id="bh"></p><button class="go" id="bstart">Empezar</button></div>
+    <div><h2 id="bn"></h2><p id="bg1"></p><p id="bh"></p><div class="row"><button class="go" id="bstart">Empezar</button><button class="go alt" id="blist">Misiones</button></div></div>
   </div>
   <div id="paused" class="panel" hidden>
     <h2>En pausa</h2>
-    <div class="row"><button class="go" id="bres">Seguir</button><button class="go alt" id="bretry">Reiniciar</button><button class="go alt" id="bquit">Salir</button></div>
+    <div class="row"><button class="go" id="bres">Seguir</button><button class="go alt" id="bretry">Reiniciar</button><button class="go alt" id="bquit">Inicio</button></div>
   </div>
 </div>
 <div id="pad">

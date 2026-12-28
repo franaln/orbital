@@ -75,7 +75,7 @@ function finish() { // qué botones van en la pantalla final
   $('bagain').className = w && !$('bnext').hidden ? 'go alt' : 'go'; $('bout').textContent = m ? 'Misiones' : 'Inicio';
   setTimeout(() => { if (mode === 'over') show(); }, 650);
 }
-function pause() { if (mode === 'play') { mode = 'pause'; clearInput(); show(); } }
+function pause() { if (mode === 'play') { mode = 'pause'; $('bquit').textContent = g.m ? 'Misiones' : 'Inicio'; clearInput(); show(); } }
 function resume() { if (mode === 'pause') { audio(); mode = 'play'; last = 0; show(); } }
 function clearInput() {  for (const k in inp) inp[k] = 0; document.querySelectorAll('#keys button').forEach(b => b.classList.remove('on', 'tip')); }
 const reached = () => Math.floor(Core.dist(g) * 10) / 10;
@@ -120,7 +120,7 @@ const again = () => { if (late()) retry(); }, next = () => { if (late()) brief(g
 $('bgo').onclick = start; $('bmis').onclick = list; $('bback').onclick = home; $('bstart').onclick = go;
 $('ms').onclick = e => { const b = e.target.closest('button'); if (b) brief(+b.dataset.m); };
 $('bagain').onclick = again; $('bnext').onclick = next; $('bout').onclick = () => { if (late()) g.m ? list() : home(); };
-$('bres').onclick = resume; $('bretry').onclick = () => { record(); retry(); }; $('bquit').onclick = () => { record(); g.m ? list() : home(); }; $('bpause').onclick = pause;
+$('bres').onclick = resume; $('bretry').onclick = () => { record(); retry(); }; $('bquit').onclick = () => { record(); g.m ? list() : home(); }; $('bpause').onclick = pause; $('blist').onclick = list;
 const drawMute = () => { $('wave').style.display = mute ? 'none' : ''; $('bsnd').setAttribute('aria-label', mute ? 'Activar sonido' : 'Silenciar'); };
 $('bsnd').onclick = () => { mute = !mute; save('periapsis.mute', mute ? 1 : 0); drawMute(); }; drawMute();
 // Pantalla completa: los iPhone no la permiten en páginas web, ahí el botón no aparece.
@@ -146,14 +146,14 @@ document.addEventListener('touchmove', e => e.target.closest?.('#ms') || e.preve
 /* ---- Dibujo ---- */
 const PAL = { rock: [['#e2714f', '#b34a3a', '#f3a277'], ['#5fa8a0', '#3b7d80', '#a6d6bf'], ['#d99a4a', '#a96a34', '#f2c983'], ['#c97b86', '#96505f', '#eeb0ac']],
   gas: [['#e8b56a', '#c9803f', '#f7dca4'], ['#e59a86', '#bf6457', '#f8cdb4'], ['#8fbcb0', '#5c8f8c', '#cfe6d2'], ['#d8a7a0', '#a86a70', '#f3d6c4']],
-  moon: [['#d8ceb8', '#a89d8c', '#f2ead6']], ast: [['#a78f7c', '#7a6558', '#cdb7a0']] };
+  moon: [['#d8ceb8', '#a89d8c', '#f2ead6']], ast: [['#a78f7c', '#7a6558', '#cdb7a0']], comet: [['#cfe3e6', '#8fb0ba', '#ffffff']] };
 const cache = new WeakMap();
 function sprite(b) { // cada astro se pinta una sola vez y después se copia
   const q = 3, R = b.R, S = Math.ceil(R * 2 + 6), k = document.createElement('canvas'); k.width = k.height = S * q;
   const x = k.getContext('2d'); x.scale(q, q); x.translate(S / 2, S / 2);
   const P = PAL[b.kind] || PAL.rock, p = P[b.hue % P.length], rnd = n => { const v = Math.sin((b.id + n) * 9173.3) * 4375.5; return v - Math.floor(v); };
   const disc = (X, Y, r, f) => { x.fillStyle = f; x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill(); };
-  if (b.kind === 'ast') { x.beginPath(); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, r = R * (.85 + rnd(i) * .28); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fillStyle = p[0]; x.fill(); x.clip(); }
+  if (b.kind === 'ast' || b.kind === 'comet') { x.beginPath(); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, r = R * (.85 + rnd(i) * .28); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fillStyle = p[0]; x.fill(); x.clip(); }
   else { disc(0, 0, R, p[0]); x.save(); x.beginPath(); x.arc(0, 0, R, 0, 7); x.clip(); }
   if (b.kind === 'gas') for (let i = 0; i < 7; i++) {
     const y = -R + (i + .3 + rnd(i) * .5) * R * 2 / 7, h = R * (.06 + rnd(i + 9) * .13);
@@ -175,9 +175,58 @@ function halo(b) { // borde del halo: ahí la gravedad iguala a un chorro
   const q = c.createRadialGradient(x, y, b.R * z * .8, x, y, r); q.addColorStop(0, `rgba(${col},.30)`); q.addColorStop(1, `rgba(${col},.05)`);
   c.fillStyle = q; circ(x, y, r); c.fill(); c.strokeStyle = `rgba(${col},.28)`; c.lineWidth = 1; c.stroke();
 }
+// Malla del espacio: cada punto se corre hacia los astros en proporción a la gravedad que hay ahí (GM/r²).
+const CELL = 40, PULL = .18;
+function grid() {
+  const w = W / 2 / z, h = H / 2 / z, x0 = cam.x - w - CELL, x1 = cam.x + w + CELL, y0 = cam.y - h - CELL, y1 = cam.y + h + CELL, D = CELL / 4;
+  const ms = g.bodies.filter(b => b.gm && Math.abs(b.y - cam.y) < h + 400);
+  const to = (x, y, first) => {
+    let u = x, v = y;
+    for (const b of ms) { const dx = b.x - x, dy = b.y - y, r = Math.hypot(dx, dy), k = 1 / (1 + r * r * r / (PULL * b.gm)); u += dx * k; v += dy * k; }
+    first ? c.moveTo(X(u), Y(v)) : c.lineTo(X(u), Y(v));
+  };
+  c.strokeStyle = INK; c.globalAlpha = .045; c.lineWidth = 1; c.beginPath();
+  for (let x = Math.ceil(x0 / CELL) * CELL; x <= x1; x += CELL) for (let y = Math.floor(y0 / D) * D, f = true; y <= y1 + D; y += D, f = false) to(x, y, f);
+  for (let y = Math.ceil(y0 / CELL) * CELL; y <= y1; y += CELL) for (let x = Math.floor(x0 / D) * D, f = true; x <= x1 + D; x += D, f = false) to(x, y, f);
+  c.stroke(); c.globalAlpha = 1;
+}
+// Cometa: las colas crecen al acercarse a la estrella. La de gas apunta siempre en contra de ella; la de polvo se curva hacia atrás.
+function tail(b) {
+  const dx = b.x - b.sys.x, dy = b.y - b.sys.y, r = Math.hypot(dx, dy), k = Core.tailLen(b) / 190; if (!k) return;
+  const x = X(b.x), y = Y(b.y), ux = dx / r, uy = -dy / r, s = Math.sign(b.o.w), L = 190 * k * z, R = b.R * z; // (sx, sy): sentido contrario al avance
+  const sx = s * uy * -1, sy = s * ux, plume = (len, bend, wide, col, al) => {
+    const ex = x + ux * len + sx * bend, ey = y + uy * len + sy * bend, mx = x + ux * len * .55 + sx * bend * .2, my = y + uy * len * .55 + sy * bend * .2;
+    const q = c.createLinearGradient(x, y, ex, ey); q.addColorStop(0, `rgba(${col},${al * k})`); q.addColorStop(1, `rgba(${col},0)`); c.fillStyle = q;
+    c.beginPath(); c.moveTo(x + sx * R, y + sy * R); c.quadraticCurveTo(mx + sx * wide * .6, my + sy * wide * .6, ex + sx * wide, ey + sy * wide); c.lineTo(ex - sx * wide, ey - sy * wide); c.quadraticCurveTo(mx - sx * wide * .6, my - sy * wide * .6, x - sx * R, y - sy * R); c.fill();
+  };
+  plume(L * .8, L * .38, 13 * z, '251,226,180', .5); plume(L, 0, 6 * z, '150,215,240', .75);
+  const q = c.createRadialGradient(x, y, 0, x, y, R * 2.8); q.addColorStop(0, `rgba(215,245,250,${.7 * k})`); q.addColorStop(1, 'rgba(215,245,250,0)'); c.fillStyle = q; circ(x, y, R * 2.8); c.fill();
+}
+// Nebulosa: nubes de gas de color y vetas de polvo oscuro, pintadas una sola vez. Va por encima de la nave y de la trayectoria.
+const FOG = [['143,88,122', '196,120,120'], ['58,120,128', '120,170,150'], ['88,84,150', '150,110,160']];
+function cloud(n) {
+  const x = X(n.x), y = Y(n.y), S = n.R * 2.7; if (y < -S * z / 2 || y > H + S * z / 2) return;
+  let k = cache.get(n);
+  if (!k) {
+    k = document.createElement('canvas'); k.width = k.height = Math.ceil(S); cache.set(n, k); const q = k.getContext('2d'); q.translate(S / 2, S / 2);
+    const rnd = i => { const v = Math.sin((n.id + i) * 9173.3) * 4375.5; return v - Math.floor(v); };
+    const blob = (i, far, r, flat, col, al) => { // mancha difusa y estirada
+      const a = rnd(i) * 6.283, d = Math.sqrt(rnd(i + 200)) * far * n.R, f = q.createRadialGradient(0, 0, 0, 0, 0, r * n.R);
+      f.addColorStop(0, `rgba(${col},${al})`); f.addColorStop(.5, `rgba(${col},${al * .5})`); f.addColorStop(1, `rgba(${col},0)`);
+      q.save(); q.translate(Math.cos(a) * d * 1.05, Math.sin(a) * d * .85); q.rotate(n.id * 6 + (rnd(i + 600) - .5) * 1.4); q.scale(1, flat); q.fillStyle = f; q.beginPath(); q.arc(0, 0, r * n.R, 0, 7); q.fill(); q.restore();
+    };
+    const [A, B] = FOG[n.hue];
+    for (let i = 0; i < 34; i++) blob(i, .68, .4 + .25 * rnd(i + 400), .6, i % 3 ? A : B, .3);
+    for (let i = 50; i < 66; i++) blob(i, .62, .3 + .25 * rnd(i + 400), .22, '20,18,30', .38);
+    for (let i = 80; i < 92; i++) blob(i, .6, .28 + .2 * rnd(i + 400), .2, B, .3);
+  }
+  c.globalAlpha = .97;
+  c.drawImage(k, x - S * z / 2, y - S * z / 2, S * z, S * z);
+  c.globalAlpha = 1;
+}
 function body(b, now) {
   const x = X(b.x), y = Y(b.y), R = b.R * z;
-  if (y < -R * 3 || y > H + R * 3 || x < -R * 3 || x > W + R * 3) return;
+  const far = b.kind === 'comet' ? 220 * z : R * 3; if (y < -far || y > H + far || x < -far || x > W + far) return;
   if (b.kind === 'star' || b.kind === 'dwarf') {
     const col = b.kind === 'dwarf' ? ['#ffffff', '#cfeee6'] : ['#ffe3a0', '#ffb454'];
     if (b.kind === 'star') { c.fillStyle = '#ff8f4a'; c.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * 6.2832, r = R * (1.03 + .035 * Math.sin(a * 9 + now * (calm ? 0 : 1.3)) + .02 * Math.sin(a * 5 - now * (calm ? 0 : .9))); c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.fill(); }
@@ -191,12 +240,17 @@ function body(b, now) {
     c.fillStyle = '#050d0f'; circ(0, 0, R); c.fill(); c.strokeStyle = '#ffe3a0'; c.lineWidth = 2 * z; c.stroke();
     c.strokeStyle = '#ffd08a'; c.lineWidth = 4 * z; c.beginPath(); c.ellipse(0, 0, R * 2, R * .68, 0, .25, 2.9); c.stroke(); c.restore(); return;
   }
-  if (b.kind === 'sat' || b.kind === 'tank') {
+  if (b.kind === 'sat' || b.kind === 'station') {
     c.save(); c.translate(x, y); c.scale(z, z); c.rotate(calm ? .5 : now * .6 + b.id * 6);
     if (b.kind === 'sat') { c.fillStyle = '#5b8fb0'; c.fillRect(-13, -4, 9, 8); c.fillRect(4, -4, 9, 8); c.strokeStyle = BG; c.lineWidth = .8; c.beginPath(); c.moveTo(-8.5, -4); c.lineTo(-8.5, 4); c.moveTo(8.5, -4); c.lineTo(8.5, 4); c.stroke(); c.fillStyle = INK; c.fillRect(-4, -5, 8, 10); c.fillStyle = HOT; circ(0, 0, 2); c.fill(); }
-    else { c.strokeStyle = GAS; c.lineWidth = 1.5; c.setLineDash([4, 4]); circ(0, 0, 15); c.stroke(); c.setLineDash([]); c.fillStyle = GAS; c.beginPath(); c.roundRect(-5, -8, 10, 17, 4); c.fill(); c.fillStyle = INK; c.fillRect(-2, -11, 4, 3); c.fillStyle = '#3f9c88'; c.fillRect(-5, -1, 10, 3); }
+    else { // estación: rueda con cuatro rayos, módulo central y dos paneles
+      c.fillStyle = '#5b8fb0'; c.fillRect(-25, -4, 10, 8); c.fillRect(15, -4, 10, 8);
+      c.strokeStyle = '#c9b896'; c.lineWidth = 2; c.beginPath(); for (const [i, j] of [[1, 0], [0, 1]]) { c.moveTo(-12 * i, -12 * j); c.lineTo(12 * i, 12 * j); } c.stroke();
+      c.strokeStyle = INK; c.lineWidth = 4; circ(0, 0, 12); c.stroke(); c.fillStyle = INK; circ(0, 0, 5); c.fill(); c.fillStyle = HOT; circ(0, 0, 2); c.fill();
+    }
     c.restore(); return;
   }
+  if (b.kind === 'comet') tail(b);
   let s = cache.get(b); if (!s) cache.set(b, s = sprite(b));
   const ring = front => { c.save(); c.translate(x, y); c.rotate(-.3); c.lineWidth = R * .16; c.strokeStyle = '#f7dca4b0'; c.beginPath(); c.ellipse(0, 0, R * 1.55, R * .4, 0, front ? 0 : Math.PI, front ? Math.PI : 6.2832); c.stroke(); c.restore(); };
   if (b.ring) ring(false);
@@ -246,9 +300,14 @@ function draw(now) {
     }
   }
 
+  grid();
   for (const b of g.bodies) if (b.gm && b.kind !== 'moon') halo(b);
   if (g.m) for (const k of g.m.marks) { // objetivos de la misión
-    const o = k.body ? g.systems[k.sys].bodies[k.body] : g.systems[k.sys], x = X(o.x), y = Y(o.y);
+    const o = k.body != null ? g.systems[k.sys].bodies[k.body] : g.systems[k.sys], x = X(o.x), y = Y(o.y);
+    if (k.beam) { // antena del planeta que gira, con su haz
+      const { a, w, half, r } = k.beam, t = -a - w * g.s.t, R0 = o.R * z; c.fillStyle = '#8fe0c826'; c.beginPath(); c.arc(x, y, r * z, t - half, t + half); c.arc(x, y, R0, t + half, t - half, true); c.fill();
+      c.strokeStyle = GAS; c.lineWidth = 3; c.beginPath(); c.moveTo(x + Math.cos(t) * R0 * .9, y + Math.sin(t) * R0 * .9); c.lineTo(x + Math.cos(t) * (R0 + 12 * z), y + Math.sin(t) * (R0 + 12 * z)); c.stroke(); continue;
+    }
     if (k.r2) { c.strokeStyle = '#f2c98326'; c.lineWidth = (k.r2 - k.r) * z; circ(x, y, (k.r + k.r2) / 2 * z); c.stroke(); }
     c.strokeStyle = '#f2c983'; c.lineWidth = 2; c.setLineDash([7, 7]); for (const q of [k.r, k.r2]) if (q) { circ(x, y, q * z); c.stroke(); } c.setLineDash([]);
   }
@@ -270,8 +329,9 @@ function draw(now) {
   }
   for (const b of bits) { c.globalAlpha = Math.max(0, b.l / b.m) * .8; c.fillStyle = b.c; circ(X(b.x), Y(b.y), b.r * z * (1.6 - .6 * b.l / b.m)); c.fill(); }
   c.globalAlpha = 1;
+  if (!g.dead) ship();
+  for (const n of g.clouds || []) cloud(n);
   if (!g.dead) {
-    ship();
     const x = X(g.s.x), y = Y(g.s.y); // flecha si la nave quedó fuera de la vista
     if (x < 0 || x > W || y < 0 || y > H) { const u = Math.max(18, Math.min(W - 18, x)), v = Math.max(18, Math.min(H - 18, y)); c.save(); c.translate(u, v); c.rotate(Math.atan2(y - v, x - u)); c.fillStyle = HOT; c.beginPath(); c.moveTo(12, 0); c.lineTo(-7, -9); c.lineTo(-7, 9); c.fill(); c.restore(); }
   }
