@@ -593,6 +593,7 @@ function body(b, now) {
   if (b.ring) ring(true);
   if (b.is === 'b612') rose(x, y, R);
 }
+
 // Naves para elegir tocándolas en el inicio. Apuntan hacia arriba y miden unas 12 unidades para cada lado; el choque usa siempre el mismo tamaño.
 const DARK = '#4a4650', SHADE = '#c9b896', GLASS = '#2f7f86', SHINE = '#a9dcd8', RED = '#c94f36', paths = {};
 const path = s => paths[s] ||= new Path2D(s), fill = (col, s) => { c.fillStyle = col; c.fill(path(s)); }, dot = (col, x, y, r) => { c.fillStyle = col; circ(x, y, r); c.fill(); };
@@ -604,6 +605,10 @@ const rocinante = poly => {
   poly('#2b3540', -1.8, -20, 1.8, -20, 2.4, -16.6, -2.4, -16.6); for (const y of [-13, 0, 5]) poly('#5c646c', -2.4, y, 2.4, y, 2.4, y + 2, -2.4, y + 2); c.fillStyle = '#3c444c'; for (const x of [-4.4, 4.4]) { circ(x, -1.6, 1.3); c.fill(); }
 };
 const FALCON = 'M-8.4-1.2L-5.2-12.4Q-4.8-13.6-3.8-13.6L-2.2-13.6L-1.6-12.4L-1.6-6.8L1.6-6.8L1.6-12.4L2.2-13.6L3.8-13.6Q4.8-13.6 5.2-12.4L8.4-1.2A9 9 0 0 1 6.4 8.4Q0 12.2-6.4 8.4A9 9 0 0 1-8.4-1.2Z';
+const TK = { L: '#dfe3e6', M: '#b3bbc2', N: '#7c868f', R: '#e8553d', B: '#7fd0ff' };
+const oval = (f, x, y, a, b) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, a, b, 0, 0, 7); c.fill(); };
+const ring = (f, x, y, a, b, w = .45) => { c.strokeStyle = f; c.lineWidth = w; c.beginPath(); c.ellipse(x, y, a, b, 0, 0, 7); c.stroke(); };
+
 const SHIPS = {
   simple() {
     fill(HOT, 'M-3 1L-8 9L-3 7ZM3 1L8 9L3 7Z'); fill(INK, 'M0-12C6-6 5 3 3.5 8L-3.5 8C-5 3-6-6 0-12Z');
@@ -651,13 +656,7 @@ const SHIPS = {
     for (const x of [-3.6, 0, 3.6]) dot(N, x, 6.9 - Math.abs(x) * .12, .95);
     dot(N, 0, 2, 2.6); dot(L, 0, 2, 1.5); dot(M, -4.4, -2.6, 2.3); dot('#f4f5f2', -4.6, -2.8, 1.9); dot(M, -4.6, -2.8, .6);
   },
-  notrekA() { // la clásica de los sesenta: plato redondo, casco fino y motores con punta roja
-    fill(TK.N, 'M-1 5.2L-6.2 6.6L-6.2 8.4L-1 8ZM1 5.2L6.2 6.6L6.2 8.4L1 8Z');
-    fill(TK.M, 'M-1.9-1L1.9-1L1.9 6Q1.7 10 .9 11.6L-.9 11.6Q-1.7 10-1.9 6Z'); fill(SHADE, 'M.3-1L1.9-1L1.9 6Q1.7 10 .9 11.6L.3 11.6Z');
-    for (const s of [-1, 1]) { fill(TK.L, `M${s * 6.2 - 1.3} 2.6L${s * 6.2 + 1.3} 2.6L${s * 6.2 + 1} 15L${s * 6.2 - 1} 15Z`); fill(TK.N, `M${s * 6.2 - 1} 13.8L${s * 6.2 + 1} 13.8L${s * 6.2 + 1} 15L${s * 6.2 - 1} 15Z`); dot(TK.R, s * 6.2, 2.5, 1.3); }
-    dot(TK.L, 0, -6, 7.9); within('M0-13.9A7.9 7.9 0 0 1 0 1.9Z', () => fill('rgba(40,50,65,.14)', 'M0-14L9-14L9 3L0 3Z')); ring(TK.M, 0, -6, 5.4, 5.4); dot(TK.M, 0, -6, 2.6); dot('#fff', 0, -6, 1.3); dot(TK.R, -6.9, -6, .5); dot(GAS, 6.9, -6, .5);
-  },
-  notrekB() { // la de las películas: más estilizada, motores rectos con brillo celeste
+  stk() {
     fill(TK.M, 'M-1.2 3L-6.4 7.4L-6.4 10.6L-1.2 7.4ZM1.2 3L6.4 7.4L6.4 10.6L1.2 7.4Z');
     fill(TK.L, 'M-1.7-1Q-2.9 3-2.2 7Q-1.6 11.4 0 12.4Q1.6 11.4 2.2 7Q2.9 3 1.7-1Z'); fill(SHADE, 'M.4-1L1.7-1Q2.9 3 2.2 7Q1.6 11.4 .4 12.3Z');
     for (const s of [-1, 1]) { const x = s * 6.8; fill(TK.N, `M${x - 1.2} 3.4L${x - .7} 2L${x + .7} 2L${x + 1.2} 3.4L${x + 1.2} 14L${x + .6} 15.4L${x - .6} 15.4L${x - 1.2} 14Z`); fill(TK.B, `M${x - .45} 4.4L${x + .45} 4.4L${x + .45} 13.4L${x - .45} 13.4Z`); }
@@ -669,9 +668,26 @@ let craft = load('periapsis.nave'), pop = 0; // pop: al cambiarla crece un momen
 $('hint').hidden = !!SHIPS[craft]; if (!SHIPS[craft]) craft = 'simple';
 function swap() { audio(); const k = Object.keys(SHIPS); craft = k[(k.indexOf(craft) + 1) % k.length]; save('periapsis.nave', craft); pop = 1; tone(660, 0, .1, 'triangle', .07); $('hint').hidden = true; }
 $('bship').onclick = swap;
+
+// Naves que en vez de gas largan un haz de luz: color, y a qué distancia del centro sale por la cola, la nariz y los costados. Las que no están acá largan gas.
+const BEAMS = { roci: ['90,185,255', 13, 16, 5], falcon: ['110,215,255', 10, 13, 9], stk: ['143,224,200', 12, 13, 7] };
+function beam(col, x, y, a, f, wide) { // a: hacia dónde sale; f: intensidad
+  const L = (9 + 21 * f) * wide * (calm ? 1 : .92 + Math.random() * .16), w = 1.9 * wide * (.6 + .4 * f);
+  c.save(); c.translate(x, y); c.rotate(a);
+  for (const [k, l, rgb, al] of [[2.3, 1, col, .4], [1.2, .9, col, 1], [.45, .55, '255,255,255', .95]]) { // resplandor, haz y centro blanco
+    const s = c.createLinearGradient(0, 0, L * l, 0); s.addColorStop(0, `rgba(${rgb},${al * (.4 + .6 * f)})`); s.addColorStop(.55, `rgba(${rgb},${al * .7 * (.4 + .6 * f)})`); s.addColorStop(1, `rgba(${rgb},0)`);
+    c.fillStyle = s; c.beginPath(); c.moveTo(0, -w * k); c.quadraticCurveTo(L * l * .6, -w * k * .8, L * l, 0); c.quadraticCurveTo(L * l * .6, w * k * .8, 0, w * k); c.fill();
+  }
+  c.restore();
+}
+function beams([col, tail, nose, side]) {
+  const f = g.jf || 0, l = g.jl || 0;
+  if (f) beam(col, 0, f > 0 ? tail : -nose, f > 0 ? Math.PI / 2 : -Math.PI / 2, Math.abs(f), f > 0 ? 1 : .6);
+  if (l) beam(col, l > 0 ? side : -side, 0, l > 0 ? 0 : Math.PI, Math.abs(l), .6);
+}
 function ship() {
   const q = z * 1.15 * (1 + 1.6 * Math.min(1, pop * 1.6));
-  c.save(); c.translate(X(g.s.x), Y(g.s.y)); c.rotate(Math.atan2(g.hx, g.hy)); c.scale(q, q); SHIPS[craft](); c.restore();
+  c.save(); c.translate(X(g.s.x), Y(g.s.y)); c.rotate(Math.atan2(g.hx, g.hy)); c.scale(q, q); if (BEAMS[craft]) beams(BEAMS[craft]); SHIPS[craft](); c.restore();
 }
 // Radiación: rayos sueltos con su estela, y las ráfagas, que no entran en la cola de los astros.
 const BEAM = '#d3b4ff';
@@ -712,7 +728,7 @@ function rays(now) {
   c.lineCap = 'butt';
 }
 function puff(ux, uy, f) { // el gas sale para el lado contrario al empuje; f = intensidad
-  if (Math.random() > .25 + f) return;
+  if (BEAMS[craft] || Math.random() > .25 + f) return;
   const a = (Math.random() - .5) * .5, cx = ux * Math.cos(a) - uy * Math.sin(a), cy = ux * Math.sin(a) + uy * Math.cos(a), v = (110 + Math.random() * 60) * (.45 + .55 * f);
   bits.push({ x: g.s.x + ux * 8, y: g.s.y + uy * 8, vx: g.s.vx + cx * v, vy: g.s.vy + cy * v, l: .4, m: .4, r: (1.5 + Math.random() * 2) * (.5 + .6 * f), c: '#e9f7ef' });
 }
