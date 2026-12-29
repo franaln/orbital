@@ -9,7 +9,8 @@ for (const a in all) for (const b in all) for (const [k, v] of all[a]) {
   if (!all[b].has(k)) bad.push(`falta "${k}" en ${b}`);
   else if (typeof v !== typeof all[b].get(k)) bad.push(`"${k}" es texto en un idioma y función en el otro`);
 }
-for (const l in all) for (const [k, v] of all[l]) if (v === '') bad.push(`"${k}" está vacío en ${l}`);
+// Un texto vacío vale solo si está vacío en todos los idiomas: es un mensaje apagado a propósito.
+for (const l in all) for (const [k, v] of all[l]) if (v === '' && Object.values(all).some(o => o.get(k))) bad.push(`"${k}" está vacío en ${l} pero no en el otro idioma`);
 
 const has = (k, where) => { for (const l in all) if (!all[l].has(k)) bad.push(`${where} usa "${k}", que no está en ${l}`); };
 for (const [, k] of read('index.html').matchAll(/data-(?:t|aria)="([^"]+)"/g)) has(k, 'index.html');
@@ -18,7 +19,7 @@ for (const [, k] of read('physics.js').matchAll(/ev\.push\(\['(\w+)'/g)) has('ev
 for (const m of Core.MISSIONS) for (const k of ['name', 'goal', 'hint']) has(`mission.${m.id}.${k}`, 'physics.js');
 for (const [, list] of read('game.js').matchAll(/const VISITS = (.*);/g)) for (const [, k] of list.matchAll(/'(\w+)'/g)) has('egg.' + k, 'game.js');
 for (const z of Core.MAP.ZONES) has('zone.' + z.id, 'universe.js');
-for (const p of Core.MAP.PLACES) if (p.secret) { has('egg.' + p.id, 'universe.js'); for (const id of [p.body || p.id, ...(p.moons || []).map(m => m.is)]) has('crash.' + id, 'universe.js'); } else for (const id of [p.id, ...(p.moons || []).map(m => m.is).filter(Boolean), ...(p.pair ? [p.pair.is, p.pair.name] : []), ...(p.comet ? [p.comet.is] : [])]) has('place.' + id, 'universe.js');
+for (const p of Core.MAP.PLACES) if (p.secret) { has('egg.' + p.id, 'universe.js'); for (const id of [p.body || p.id, ...(p.moons || []).map(m => m.is)]) has('crash.' + id, 'universe.js'); } else for (const id of [p.id, p.body || p.id, ...(p.moons || []).map(m => m.is).filter(Boolean), ...(p.pair ? [p.pair.is, p.pair.name] : []), ...(p.comet ? [p.comet.is] : [])]) has('place.' + id, 'universe.js');
 
 console.log(bad.length ? [...new Set(bad)].join('\n') : `Todo bien: ${all.es.size} textos en ${Object.keys(all).join(' y ')}.`);
 process.exit(bad.length ? 1 : 0);

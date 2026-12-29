@@ -6,7 +6,7 @@ Un juego simple para el teléfono: llevá una nave entre planetas, lunas y estre
 
 **Jugar: https://franaln.github.io/orbital/**
 
-Tiene un modo infinito, donde el avance se mide en años luz, un modo Explorar, que es un viaje sin apuro por lugares reales, de la Tierra al borde del universo visible, y dieciséis misiones cortas con objetivos orbitales.
+Tiene un modo infinito, donde hay que llegar lo más lejos posible de la Tierra yendo para donde quieras, un modo Explorar, que es un viaje largo y sin apuro por lugares reales, de la Tierra al borde del universo visible, y se guarda solo para seguirlo otro día, y dieciséis misiones cortas con objetivos orbitales.
 
 ## Instalar como app
 
