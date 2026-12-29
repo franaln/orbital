@@ -8,7 +8,7 @@ const num = (n, d = 0) => n.toFixed(d); // con punto decimal
 let lang = load('periapsis.idioma') || (/^es/i.test(navigator.language) ? 'es' : 'en'), txt = TEXT[lang] || TEXT.en;
 const ly = n => `${num(n, 1)} <small>${txt.lightYears}</small>`;
 const INK = '#fbeed3', BG = '#1f242f', HOT = '#ff6f4e', GAS = '#8fe0c8';
-let W = 1, H = 1, z = 1, dpr = 1, g, mode = 'menu', cam = { x: 0, y: 0 }, bits = [], eggs = [], waves = [], acc = 0, last = 0, msgT = 0, overAt = 0;
+let W = 1, H = 1, z = 1, dpr = 1, g, mode = 'menu', cam = { x: 0, y: 0 }, eye = { x: 0, y: 0 }, bits = [], eggs = [], waves = [], acc = 0, last = 0, msgT = 0, overAt = 0;
 let best = +load('periapsis.lejos') || 0, mute = load('periapsis.mute') === '1';
 let mis = {}; try { mis = JSON.parse(load('periapsis.misiones')) || {}; } catch {}
 const starRow = n => [1, 2, 3].map(i => `<svg viewBox="0 0 24 24" class="${i > n ? 'no' : ''}"><path d="M12 2l3 6.6 7.2.8-5.4 4.8 1.6 7.1L12 17.7l-6.4 3.6 1.6-7.1L1.8 9.4 9 8.6z"/></svg>`).join('');
@@ -68,7 +68,7 @@ function teach() {
 }
 function show() {
   const h = H; $('pad').hidden = mode === 'menu' || mode === 'list'; size(); // los controles aparecen recién al arrancar
-  if (mode === 'play') cam.y += (h - H) / 2 / z; // al achicarse la vista, el planeta no salta
+  if (mode === 'play') { cam.y += (h - H) / 2 / z; eye.y += (h - H) / 2 / z; } // al achicarse la vista, el planeta no salta
   $('menu').hidden = mode !== 'menu'; $('over').hidden = mode !== 'over'; $('paused').hidden = mode !== 'pause'; $('list').hidden = mode !== 'list'; $('brief').hidden = mode !== 'brief';
   $('bfree').querySelector('small').textContent = trip ? txt.menu.exploreOn : txt.menu.exploreSub; $('hud').hidden = mode === 'list'; $('info').style.visibility = mode === 'menu' || mode === 'over' ? 'hidden' : ''; $('bpause').style.visibility = mode === 'play' ? '' : 'hidden'; $('blang').hidden = mode !== 'menu';
 }
@@ -76,7 +76,7 @@ function show() {
 let trip = null; try { const d = JSON.parse(load('periapsis.viaje')); if (d && Array.isArray(d.visited) && d.angles) trip = d; } catch {}
 function keep() { if (g.open && !(g.dead && g.kept)) { g.kept = !!g.dead; trip = Core.snap(g); save('periapsis.viaje', JSON.stringify(trip)); } }
 addEventListener('pagehide', () => keep());
-function fresh(open) { g = Core[open ? 'newFree' : 'newGame'](Math.random() * 2 ** 31 | 0, open ? trip : undefined); g.mark = open ? 0 : best; cam.x = open ? g.s.x : 0; cam.y = open ? g.s.y : 0; bits = []; eggs = []; waves = []; fact = null; acc = 0; clearInput(); }
+function fresh(open) { g = Core[open ? 'newFree' : 'newGame'](Math.random() * 2 ** 31 | 0, open ? trip : undefined); g.mark = open ? 0 : best; cam.x = open ? g.s.x : 0; cam.y = open ? g.s.y : 0; eye.x = cam.x; eye.y = cam.y; bits = []; eggs = []; waves = []; fact = null; acc = 0; clearInput(); }
 function start() { audio(); if (g.m || mode !== 'menu') fresh(); mode = 'play'; show(); say(txt.msg.launch, false, 4); }
 function roam() { audio(); const on = !!trip; fresh(true); mode = 'play'; show(); say(on && g.last ? txt.msg.back : txt.msg.roam, false, 4); } // Explorar: sigue el viaje guardado, si hay
 let sure = -1e9; // volver a la Tierra pide un segundo toque
@@ -809,6 +809,8 @@ function draw(now) {
   }
 }
 
+// Cuánto se corre la cámara de más: nada en el centro, y todo lo que haga falta para que la nave no pase del 62 % de media pantalla.
+function tug(o, half) { const a = Math.abs(o), m = half * .3, L = half * .62; return a < m ? 0 : Math.sign(o) * (a - m - (L - m) * (1 - Math.exp(-(a - m) / (L - m)))); }
 function frame(ms) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, last ? (ms - last) / 1000 : 0); last = ms;
@@ -860,7 +862,9 @@ function frame(ms) {
   const tx = mode === 'menu' ? 0 : bound ? d.x * .65 + g.s.x * .35 : g.s.x + g.hx * (g.open ? 70 : 130); // en el modo infinito se adelanta más de costado, donde la pantalla muestra poco
   const ty = mode === 'menu' ? 0 : bound ? d.y * .65 + g.s.y * .35 : g.s.y + g.hy * 130;
   if (g.m) { const [vx, vy, vw, vh] = g.m.view; z = Math.min(W / vw, H / vh); cam.x = vx; cam.y = vy; } else z = Math.max(.55, Math.min(W / 430, H / 620));
-  const k = g.m ? 0 : 1 - Math.exp(-dt * 2.6); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
+  const k = g.m ? 0 : 1 - Math.exp(-dt * 2.6); eye.x += (tx - eye.x) * k; eye.y += (ty - eye.y) * k;
+  // La cámara sigue a la nave con retraso (eye); cerca del borde ese retraso se va comprimiendo, para que la nave nunca llegue hasta ahí.
+  if (!g.m) { const on = mode === 'menu' ? 0 : 1; cam.x = eye.x + on * tug(g.s.x - eye.x, W / 2 / z); cam.y = eye.y + on * tug(g.s.y - eye.y, H / 2 / z); }
   $('score').style.display = g.m ? 'none' : ''; $('score').innerHTML = g.open ? away(Math.hypot(g.s.x, g.s.y)).join(' <small>').replace('\n', '<br>') + '</small>' : ly(Math.floor(Core.now(g) * 10) / 10);
   $('read').innerHTML = (g.m ? `<b>${txt.mission[g.m.id].goal}</b>` : '') + `${txt.hud.speed} = ${speed()}`.replace(/ /g, '\u00a0')
     + `<div class="gas${g.rays ? ' two' : ''}${g.gas < .25 ? ' low' : ''}"><span>${txt.hud.gas}</span> <div><i style="width:${g.gas * 100}%"></i></div></div>`
