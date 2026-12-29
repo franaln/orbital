@@ -651,6 +651,19 @@ const SHIPS = {
     for (const x of [-3.6, 0, 3.6]) dot(N, x, 6.9 - Math.abs(x) * .12, .95);
     dot(N, 0, 2, 2.6); dot(L, 0, 2, 1.5); dot(M, -4.4, -2.6, 2.3); dot('#f4f5f2', -4.6, -2.8, 1.9); dot(M, -4.6, -2.8, .6);
   },
+  notrekA() { // la clásica de los sesenta: plato redondo, casco fino y motores con punta roja
+    fill(TK.N, 'M-1 5.2L-6.2 6.6L-6.2 8.4L-1 8ZM1 5.2L6.2 6.6L6.2 8.4L1 8Z');
+    fill(TK.M, 'M-1.9-1L1.9-1L1.9 6Q1.7 10 .9 11.6L-.9 11.6Q-1.7 10-1.9 6Z'); fill(SHADE, 'M.3-1L1.9-1L1.9 6Q1.7 10 .9 11.6L.3 11.6Z');
+    for (const s of [-1, 1]) { fill(TK.L, `M${s * 6.2 - 1.3} 2.6L${s * 6.2 + 1.3} 2.6L${s * 6.2 + 1} 15L${s * 6.2 - 1} 15Z`); fill(TK.N, `M${s * 6.2 - 1} 13.8L${s * 6.2 + 1} 13.8L${s * 6.2 + 1} 15L${s * 6.2 - 1} 15Z`); dot(TK.R, s * 6.2, 2.5, 1.3); }
+    dot(TK.L, 0, -6, 7.9); within('M0-13.9A7.9 7.9 0 0 1 0 1.9Z', () => fill('rgba(40,50,65,.14)', 'M0-14L9-14L9 3L0 3Z')); ring(TK.M, 0, -6, 5.4, 5.4); dot(TK.M, 0, -6, 2.6); dot('#fff', 0, -6, 1.3); dot(TK.R, -6.9, -6, .5); dot(GAS, 6.9, -6, .5);
+  },
+  notrekB() { // la de las películas: más estilizada, motores rectos con brillo celeste
+    fill(TK.M, 'M-1.2 3L-6.4 7.4L-6.4 10.6L-1.2 7.4ZM1.2 3L6.4 7.4L6.4 10.6L1.2 7.4Z');
+    fill(TK.L, 'M-1.7-1Q-2.9 3-2.2 7Q-1.6 11.4 0 12.4Q1.6 11.4 2.2 7Q2.9 3 1.7-1Z'); fill(SHADE, 'M.4-1L1.7-1Q2.9 3 2.2 7Q1.6 11.4 .4 12.3Z');
+    for (const s of [-1, 1]) { const x = s * 6.8; fill(TK.N, `M${x - 1.2} 3.4L${x - .7} 2L${x + .7} 2L${x + 1.2} 3.4L${x + 1.2} 14L${x + .6} 15.4L${x - .6} 15.4L${x - 1.2} 14Z`); fill(TK.B, `M${x - .45} 4.4L${x + .45} 4.4L${x + .45} 13.4L${x - .45} 13.4Z`); }
+    dot(TK.L, 0, -6, 7.9); dot('#cfd6db', 0, -6, 6); ring(TK.N, 0, -6, 6, 6, .35); c.strokeStyle = TK.M; c.lineWidth = .35; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + .39; c.beginPath(); c.moveTo(Math.cos(a) * 3, -6 + Math.sin(a) * 3); c.lineTo(Math.cos(a) * 7.7, -6 + Math.sin(a) * 7.7); c.stroke(); }
+    dot(TK.M, 0, -6, 2.9); dot('#fff', 0, -6, 1.4); dot(TK.B, 0, .3, .8); dot(TK.R, -7, -6, .5); dot(GAS, 7, -6, .5);
+  },
 };
 let craft = load('periapsis.nave'), pop = 0; // pop: al cambiarla crece un momento, para verla bien
 $('hint').hidden = !!SHIPS[craft]; if (!SHIPS[craft]) craft = 'simple';
