@@ -49,7 +49,7 @@ function chirp() {
   o.connect(q).connect(au.destination); o.start(t); o.stop(t + T + .3);
 }
 const beethoven = () => [[392, 0], [392, .2], [392, .4], [311, .6, .7], [349, 1.5], [349, 1.7], [349, 1.9], [294, 2.1, .9]].forEach(([f, at, len = .17]) => tone(f, at, len, 'triangle', .1)); // la Quinta va en el disco de las Voyager
-const sfx = { found: () => { tone(587, 0, .3, 'sine', .1); tone(880, .12, .45, 'sine', .08); }, warn: () => { tone(330); tone(330, .16); }, pass: () => tone(520), tank: () => { tone(620); tone(830, .08); }, lap: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, i * .08, .25)), dead: () => tone(190, 0, .6, 'sawtooth', .2) };
+const sfx = { ray: () => tone(1500 + Math.random() * 500, 0, .07, 'square', .05), found: () => { tone(587, 0, .3, 'sine', .1); tone(880, .12, .45, 'sine', .08); }, warn: () => { tone(330); tone(330, .16); }, pass: () => tone(520), tank: () => { tone(620); tone(830, .08); }, lap: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, i * .08, .25)), dead: () => tone(190, 0, .6, 'sawtooth', .2) };
 
 /* ---- Estado ---- */
 let fact = null; // lo que se cuenta de un lugar: si lo tapa un aviso, después vuelve
@@ -386,6 +386,7 @@ function egg(e) {
     c.font = '400 8.8px Righteous, system-ui, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffd45e'; c.fillText("DON'T", 2, -10); c.fillText('PANIC', 2, 0);
     c.fillStyle = '#7fb573'; circ(2, 10, 5.2); c.fill(); c.strokeStyle = '#ffd45e'; c.lineWidth = 1.3; c.beginPath(); c.ellipse(2, 10, 9, 2.6, -.3, 0, 7); c.stroke(); // un planetita
   } else if (e.kind === 'box') { // la cabina de Doctor Who: aparece y desaparece titilando, mientras gira
+    c.scale(.75, .75);
     const k = Math.min(1, e.t / 2.5, (e.end - e.t) / 2.5), box = (x, y, w, h, f) => { c.fillStyle = f; c.fillRect(x, y, w, h); };
     c.globalAlpha = Math.max(0, k < 1 ? k * (.65 + .35 * Math.sin(e.t * 7)) : 1); c.rotate(calm ? .12 : Math.sin(e.t * .8) * .35);
     const f = c.createRadialGradient(0, -25, 0, 0, -25, 20); f.addColorStop(0, `rgba(220,240,255,${.45 + .35 * Math.sin(e.t * 5)})`); f.addColorStop(1, 'rgba(220,240,255,0)'); c.fillStyle = f; circ(0, -25, 20); c.fill(); // farol
@@ -652,6 +653,44 @@ function ship() {
   const q = z * 1.15 * (1 + 1.6 * Math.min(1, pop * 1.6));
   c.save(); c.translate(X(g.s.x), Y(g.s.y)); c.rotate(Math.atan2(g.hx, g.hy)); c.scale(q, q); SHIPS[craft](); c.restore();
 }
+// Radiación: rayos sueltos con su estela, y las ráfagas, que no entran en la cola de los astros.
+const BEAM = '#d3b4ff';
+function muons(b) { // la lluvia de muones sigue para adelante, abriéndose
+  const a = Math.atan2(b.vy, b.vx); for (let i = 0; i < 14; i++) { const q = a + (Math.random() - .5) * 1.1, v = 90 + Math.random() * 90; bits.push({ x: b.x, y: b.y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, l: .8, m: .8, r: .9 + Math.random() * .8, c: BEAM }); }
+  if (!g.muons && !g.burst && !g.alert) { g.muons = true; g.alert = { t: txt.egg.muon, left: 4 }; }
+}
+const glow = w => Math.max(0, Math.min(1, (w.end - g.s.t) / .5, (g.s.t - w.at + Core.RAY.warn) / .5));
+function shelter() { // zona protegida: la cola de cada astro, esfumada en la punta
+  const w = g.burst, k = glow(w), a = Math.atan2(-w.y, w.x);
+  for (const q of g.systems) {
+    const r = Core.tail(q) * z, x = X(q.x), y = Y(q.y), L = r * 2.4; if (x < -r * 3 || x > W + r * 3 || y < -r * 3 || y > H + r * 3) continue;
+    c.save(); c.translate(x, y); c.rotate(a); const f = c.createLinearGradient(0, 0, L, 0); f.addColorStop(0, `rgba(143,224,200,${.34 * k})`); f.addColorStop(.6, `rgba(143,224,200,${.2 * k})`); f.addColorStop(1, 'rgba(143,224,200,.02)');
+    c.fillStyle = f; c.beginPath(); c.moveTo(0, -r); c.lineTo(L - r, -r); c.arc(L - r, 0, r, -Math.PI / 2, Math.PI / 2); c.lineTo(0, r); c.closePath(); c.fill(); c.restore();
+  }
+}
+function rays(now) {
+  const w = g.burst; c.lineCap = 'round';
+  if (w) {
+    const on = g.s.t >= w.at, k = glow(w);
+    const D = Math.hypot(W, H) / 2, px = W / 2 - w.x * D, py = H / 2 + w.y * D, f = c.createLinearGradient(px, py, px + w.x * D * .7, py - w.y * D * .7), v = k * (on ? .5 : .5 + (calm ? 0 : .14 * Math.sin(now * 9))); // brillo del lado por el que viene
+    f.addColorStop(0, `rgba(190,140,255,${v})`); f.addColorStop(1, 'rgba(190,140,255,0)'); c.fillStyle = f; c.fillRect(0, 0, W, H);
+    if (on) { // trazos que barren la pantalla, fijos al mundo
+      const L = Math.hypot(W, H) / z + 80, t = g.s.t * 520; c.strokeStyle = BEAM; c.lineWidth = 1.3; c.globalAlpha = .75 * k; c.beginPath();
+      const cu = cam.x * w.x + cam.y * w.y, cv = cam.x * -w.y + cam.y * w.x, m = v => ((v % L) + L) % L;
+      for (let i = 0; i < 90; i++) {
+        const p = m(((i * .7549) % 1) * L + t * (.85 + i % 5 * .08) - cu) - L / 2 + cu, q = m(((i * .5698) % 1) * L - cv) - L / 2 + cv, x = p * w.x - q * w.y, y = p * w.y + q * w.x;
+        if (Core.shaded(g, x, y) || Core.shaded(g, x - w.x * 20, y - w.y * 20)) continue; c.moveTo(X(x), Y(y)); c.lineTo(X(x - w.x * 20), Y(y - w.y * 20));
+      }
+      c.stroke(); c.globalAlpha = 1;
+    }
+  }
+  for (const b of g.rays) {
+    const x = X(b.x), y = Y(b.y), q = 24 * z / Core.RAY.v, tx = x - b.vx * q, ty = y + b.vy * q, f = c.createLinearGradient(x, y, tx, ty); f.addColorStop(0, BEAM); f.addColorStop(1, 'rgba(211,180,255,0)');
+    c.strokeStyle = f; c.lineWidth = 3.2 * z; c.beginPath(); c.moveTo(x, y); c.lineTo(tx, ty); c.stroke(); dot('#fff', x, y, 2.3 * z);
+  }
+  if (g.flash > 0) { c.globalAlpha = g.flash; c.strokeStyle = g.shield > 0 ? BEAM : HOT; c.lineWidth = 2.5; circ(X(g.s.x), Y(g.s.y), 20 * z); c.stroke(); c.globalAlpha = 1; }
+  c.lineCap = 'butt';
+}
 function puff(ux, uy, f) { // el gas sale para el lado contrario al empuje; f = intensidad
   if (Math.random() > .25 + f) return;
   const a = (Math.random() - .5) * .5, cx = ux * Math.cos(a) - uy * Math.sin(a), cy = ux * Math.sin(a) + uy * Math.cos(a), v = (110 + Math.random() * 60) * (.45 + .55 * f);
@@ -728,6 +767,7 @@ function draw(now) {
   }
 
   for (const b of g.bodies) if (b.gm && !b.core && !(b.kind === 'moon' && b.o)) halo(b);
+  if (g.burst && !g.dead) shelter();
   if (g.m) for (const k of g.m.marks) { // objetivos de la misión
     const o = k.body != null ? g.systems[k.sys].bodies[k.body] : g.systems[k.sys], x = X(o.x), y = Y(o.y);
     if (k.beam) { // antena del planeta que gira, con su haz
@@ -757,6 +797,7 @@ function draw(now) {
     c.globalAlpha = 1;
     if (p.hit) { const x = X(p.hit[0]), y = Y(p.hit[1]); c.strokeStyle = HOT; c.lineWidth = 3; c.beginPath(); c.moveTo(x - 6, y - 6); c.lineTo(x + 6, y + 6); c.moveTo(x + 6, y - 6); c.lineTo(x - 6, y + 6); c.stroke(); }
   }
+  if (g.rays && !g.dead) rays(now);
   for (const b of bits) { c.globalAlpha = Math.max(0, b.l / b.m) * .8; c.fillStyle = b.c; circ(X(b.x), Y(b.y), b.r * z * (1.6 - .6 * b.l / b.m)); c.fill(); }
   c.globalAlpha = 1;
   if (!g.dead) ship();
@@ -779,7 +820,10 @@ function frame(ms) {
       if (k === 'lap' && isTwin(g.dom)) { waves.push({ x: g.dom.x, y: g.dom.y, t: 0 }); chirp(); say(txt.egg.binary, false, 3.5); }
       else if (k === 'lap' && g.dom.bodies[0].rs) { sfx.lap(); say(txt.egg.hole, false, 4.5); }
       else if (data === 'last') { sfx.lap(); for (let i = 0; i < 2; i++) waves.push({ x: g.s.x, y: g.s.y, t: -i * .8 }); say(txt.zone.last, false, 7); }
-      else { sfx[k]?.(); const e = txt.event[key], t = data ? e(data) : e; if (t && key === 'found' && data.id) tell(t); else if (t && !(fact && key === 'quarter')) say(t, false, k === 'found' ? 3 : 1.8); if (g.open && key === 'found' && k === 'found') keep(); }
+      else if (k === 'ray') { sfx.ray(); g.flash = 1; }
+      else if (k === 'muon') muons(data);
+      else if (key === 'burst' || key === 'bare') { sfx.warn(); g.alert = { t: txt.event[key], left: 2.8 }; }
+      else { sfx[k]?.(); const e = txt.event[g.rays && key === 'lap' ? 'lapShield' : key], t = data ? e(data) : e; if (t && key === 'found' && data.id) tell(t); else if (t && !(fact && key === 'quarter')) say(t, false, k === 'found' ? 3 : 1.8); if (g.open && key === 'found' && k === 'found') keep(); }
     }
     if (mode === 'play' && g.mark && !g.beat && g.top >= markR()) {
       g.beat = true; sfx.lap(); say(txt.msg.newRecord, false, 2.5);
@@ -791,9 +835,11 @@ function frame(ms) {
       const p = [g.hx, g.hy];
       if (g.jf) { const q = Math.sign(g.jf); puff(-p[0] * q, -p[1] * q, Math.abs(g.jf)); }
       if (g.jl) { const q = Math.sign(g.jl); puff(p[1] * q, -p[0] * q, Math.abs(g.jl)); }
+      if (g.alert && (g.alert.left -= dt) <= 0) g.alert = null;
       const tip = Core.tip(g); if (fact && (fact.left -= dt) <= 0) fact = null;
       if (g.lost) say(txt.msg.tooFar(Math.ceil(Core.LOST - g.lost)), true, .2);
       else if (tip === 'l' || tip === 'r') say(txt.msg.steer(tip === 'l' ? '◀' : '▶'), true, .3);
+      else if (g.alert) say(g.alert.t, false, .2); // radiación: antes que los consejos de órbita
       else if (!g.m && g.rocks.some(b => b.is === 'b612' && Math.hypot(b.x - g.s.x, b.y - g.s.y) < 230)) say(txt.egg.b612, false, 2.5); // mientras está cerca; los avisos de choque van primero
       else if (tip === 'brake' && g.gas > 0) say(txt.msg.brakeNow, false, .3);
       else if (tip === 'wait' && msgT < .3) say(txt.msg.inOrbit, false, .3);
@@ -806,6 +852,7 @@ function frame(ms) {
   }
   pop = Math.max(0, pop - dt * .8); if (mode === 'menu') $('bship').style.width = $('bship').style.height = 230 * z + 'px'; // en el inicio se puede tocar toda la órbita: la nave es chica y se mueve
   if (hiss) hiss.gain.setTargetAtTime(mode === 'play' && !mute && (g.jf || g.jl) ? .02 + .08 * Math.max(Math.abs(g.jf), Math.abs(g.jl)) : 0, au.currentTime, .03);
+  if (g.flash > 0) g.flash -= dt * 2.5;
   if (mode !== 'pause') { for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.l -= dt; } bits = bits.filter(b => b.l > 0); }
   if (msgT > 0 && mode !== 'pause' && (msgT -= dt) <= 0) $('msg').textContent = '';
   // Cámara: mira hacia adelante; si estás en órbita cerrada, encuadra el astro.
@@ -816,7 +863,8 @@ function frame(ms) {
   const k = g.m ? 0 : 1 - Math.exp(-dt * 2.6); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
   $('score').style.display = g.m ? 'none' : ''; $('score').innerHTML = g.open ? away(Math.hypot(g.s.x, g.s.y)).join(' <small>').replace('\n', '<br>') + '</small>' : ly(Math.floor(Core.now(g) * 10) / 10);
   $('read').innerHTML = (g.m ? `<b>${txt.mission[g.m.id].goal}</b>` : '') + `${txt.hud.speed} = ${speed()}`.replace(/ /g, '\u00a0')
-    + `<div class="gas${g.gas < .25 ? ' low' : ''}">${txt.hud.gas} <div><i style="width:${g.gas * 100}%"></i></div></div>`;
+    + `<div class="gas${g.rays ? ' two' : ''}${g.gas < .25 ? ' low' : ''}"><span>${txt.hud.gas}</span> <div><i style="width:${g.gas * 100}%"></i></div></div>`
+    + (g.rays ? `<div class="gas two shield${g.shield < .25 ? ' low' : ''}"><span>${txt.hud.shield}</span> <div><i style="width:${g.shield * 100}%"></i></div></div>` : '');
   const ecc = !!g.m && g.m.id === 'circular' && mode !== 'over'; $('ecc').hidden = !ecc; $('stage').classList.toggle('ecc', ecc); // en esa misión, e va grande y al centro
   if (ecc) { $('ecc').textContent = `e = ${num(el.e, 2)}`; $('ecc').className = el.e < .1 ? 'ok' : ''; }
   draw(ms / 1000);
