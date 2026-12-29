@@ -178,11 +178,15 @@ const Core = (() => {
   const hold = (g, ok, dt) => { g.hold = ok && !g.jf && !g.jl ? g.hold + dt : 0; return g.hold > 1.5; };
   const from = (g, k) => Math.hypot(g.s.x - g.systems[k].x, g.s.y - g.systems[k].y);
   const E32 = mass(5.5, 32);
+  
   // Radiación del modo infinito. Rayos cósmicos sueltos, que se esquivan, y más lejos ráfagas que barren todo menos la cola de los astros.
   // Cada impacto baja el escudo; sin escudo, el siguiente termina el viaje. Una vuelta completa lo recarga.
   const RAY = { v: 170, r: 10, hit: .12, from: 1.5, burst: 7, warn: 2.8, last: 3, tick: 1 / 3, drain: .045 };
-  function shaded(g, x, y) { // la cola protegida: detrás de un astro, tan ancha como su círculo
-    const u = g.burst; return g.systems.some(q => { const dx = x - q.x, dy = y - q.y, a = dx * u.x + dy * u.y, w = tail(q); return a > 0 && Math.abs(dx * u.y - dy * u.x) < w && (a < w * 1.4 || Math.hypot(a - w * 1.4, dx * u.y - dy * u.x) < w); });
+
+  // Zona protegida detrás de un astro: un cono que arranca tan ancho como su círculo y se va abriendo. open: cuánto se abre; len: largo, en anchos del círculo.
+  const COVER = { open: .6, len: 3.5 };
+  function shaded(g, x, y) {
+    const u = g.burst; return g.systems.some(q => { const dx = x - q.x, dy = y - q.y, a = dx * u.x + dy * u.y, w = tail(q); return a > 0 && Math.abs(dx * u.y - dy * u.x) < w + a * COVER.open && Math.hypot(dx, dy) < w * COVER.len; });
   }
   const tail = q => reach(q) * .95;
   function struck(g, loss) {
@@ -205,7 +209,7 @@ const Core = (() => {
       b.x += b.vx * dt; b.y += b.vy * dt;
       if (Math.hypot(b.x - s.x, b.y - s.y) < RAY.r) { b.end = 0; struck(g, RAY.hit); if (g.dead) return; continue; }
       const p = g.bodies.find(p => Math.hypot(b.x - p.x, b.y - p.y) < p.R); if (!p) continue;
-      b.end = 0; if ((p.kind === 'rock' || p.kind === 'gas') && Math.hypot(p.x - s.x, p.y - s.y) < 260) g.ev.push(['', 'muon', b]); // al pegar en una atmósfera nace una lluvia de muones
+      b.end = 0; if ((p.kind === 'rock' || p.kind === 'gas') && Math.hypot(p.x - s.x, p.y - s.y) < 260) { const e = elements(g); b.home = p.sys === g.dom && e.E < 0 && e.r < 260; g.ev.push(['', 'muon', b]); } // al pegar en una atmósfera nace una lluvia de muones
     }
     if (g.rays.some(b => b.end < t)) g.rays = g.rays.filter(b => b.end >= t);
     const w = g.burst;
@@ -365,18 +369,23 @@ const Core = (() => {
     if (p.comet) add({ kind: 'comet', is: p.comet.is, R: p.comet.R, gm: 0, o: orbit(sys.gm, p.comet.a, 1 - p.comet.low * p.R / p.comet.a, u(0, 6.28), u(0, 6.28), -1) }, 5);
     place(sys.bodies, g.s.t); return sys;
   }
-  function wild(g, r, i, x, y) { // un astro común o, a veces, una nebulosa
+  // Peñasco amorfo: relleno para poder orbitar y cargar gas en los tramos vacíos. No es ningún astro real, así que no lleva nombre ni mensaje.
+  function lump(r, x, y, R) {
+    const q = { i: 1, x, y, R, gm: mass(5.5, R), bodies: [], turn: 0, laps: 0, quarters: 0 };
+    q.bodies.push({ kind: 'ast', lump: true, R, gm: q.gm, sys: q, x, y, hue: Math.floor(r() * 4), id: r() }); return q;
+  }
+  function wild(r, x, y) { // un peñasco o, a veces, una nebulosa
     const u = (a, b) => a + (b - a) * r(); if (r() < .15) return { x, y, R: u(130, 175), hue: Math.floor(u(0, 3)), id: r() };
-    const q = makeSystem(i, y, r); q.x = x; q.type = q.bodies[0].o ? 'binary' : q.bodies[0].kind; return q;
+    return lump(r, x, y, u(25, 36));
   }
   function isle(r, x, y) { // una galaxia común
     const u = (a, b) => a + (b - a) * r(), gm = u(6e5, 9e5), core = 36, form = r() < .65 ? 'spiral' : 'round', size = u(55, 85), look = { form, seed: 40 + Math.floor(r() * 6), tilt: u(-1.5, 1.5), flat: u(.35, .95), blue: r() < .5 };
-    const q = { i: 9, type: 'galaxy', x, y, R: 56, core, gm, bodies: [], turn: 0, laps: 0, quarters: 0 }; q.bodies.push({ kind: 'galaxy', R: 5, size, core, look, gm, sys: q, x, y, hue: 0, id: r() }); return q;
+    const q = { i: 9, x, y, R: 56, core, gm, bodies: [], turn: 0, laps: 0, quarters: 0 }; q.bodies.push({ kind: 'galaxy', R: 5, size, core, look, gm, sys: q, x, y, hue: 0, id: r() }); return q;
   }
   function plain(g, i, j) { // casilla de astros comunes, desde que termina el sistema solar
     const key = 'w' + i + ',' + j; if (g.cells.has(key)) return g.cells.get(key);
     const r = dice(g, i, j, 2), x = (i + (r() - .5) * .3) * WIDE, y = (j + (r() - .5) * .3) * WIDE, d = Math.hypot(x, y), dark = d > MAP.EDGE - 600 && d < MAP.at('lmc') + 2000; // entre la Vía Láctea y las otras galaxias no hay casi nada
-    const q = d < MAP.END + 700 || d > MAP.LAST || dark && r() > .3 || r() > .85 ? null : d > MAP.EDGE - 600 ? isle(r, x, y) : wild(g, r, 8 + Math.floor(r() * 12), x, y);
+    const q = d < MAP.END + 700 || d > MAP.LAST || dark && r() > .3 || r() > .85 ? null : d > MAP.EDGE - 600 ? isle(r, x, y) : wild(r, x, y);
     g.cells.set(key, q); return q;
   }
   function cell(g, i, j) { // cometas dormidos de la nube de Oort
@@ -395,7 +404,7 @@ const Core = (() => {
     if (b && m.ice) b.is = 'chip'; else if (b && m.r0 && b.id < .025) { b.is = 'b612'; b.R = 12; } // uno de cada cuatro cruces del cinturón, más o menos
     g.stones.set(key, b); return b;
   }
-  // Cosas chicas y sueltas, para que no haya tramos largos sin nada a la vista: rocas y hielos en grupo, planetas errantes,
+  // Cosas chicas y sueltas, para que no haya tramos largos sin nada a la vista: rocas y hielos en grupo, peñascos,
   // jirones de gas y, afuera de la Vía Láctea, galaxias enanas. En los grandes vacíos no hay.
   const LOOSE = 400;
   function stray(g, i, j) {
@@ -404,7 +413,7 @@ const Core = (() => {
     if (d > 700 && d < MAP.LAST && r() < (d < MAP.END ? .36 : .62)) {
       const base = { x, y, R: 60, laps: 0, turn: 0, quarters: 0 };
       if (d > MAP.EDGE) q = kind < .75 ? { ...base, bits: [{ kind: 'galaxy', R: -5, gm: 0, size: u(24, 44), look: { form: r() < .6 ? 'irregular' : 'round', seed: 40 + Math.floor(r() * 6), tilt: u(-1.5, 1.5), flat: u(.5, 1), blue: r() < .5 }, sys: { x, y }, x, y, hue: 0, id: r() }] } : { ...base, R: u(65, 95), hue: Math.floor(u(0, 3)), id: r(), drag: .02 };
-      else if (d > MAP.END && kind < .35) { const R = u(12, 17); q = { ...base, i: 1, type: 'rogue', R, gm: mass(5.5, R), bodies: [] }; q.bodies.push({ kind: ['rock', 'moon', 'rock', 'gas'][Math.floor(r() * 4)], is: 'rogue', R, gm: q.gm, sys: q, x, y, hue: Math.floor(r() * 4), id: r() }); }
+      else if (d > MAP.END && kind < .35) q = lump(r, x, y, u(12, 17));
       else if (d > MAP.END && kind < .6) q = { ...base, R: u(65, 95), hue: Math.floor(u(0, 3)), id: r(), drag: .02 };
       else { const ice = d > MAP.at('saturn'), n = 2 + Math.floor(r() * 3); q = { ...base, bits: Array.from({ length: n }, (_, k) => { const a = k / n * 6.28 + u(0, 1), e = u(22, 58), bx = x + Math.cos(a) * e, by = y + Math.sin(a) * e; return { kind: 'ast', is: ice ? 'chip' : undefined, R: u(4, 9), gm: 0, sys: { x: bx, y: by }, x: bx, y: by, hue: 0, id: r() }; }) }; }
     }
@@ -487,8 +496,7 @@ const Core = (() => {
       else if (d.laps === 1) { g.gas = 1; g.laps++; g.ev.push(['lap', 'lap']); }
       else { g.gas = Math.min(1, g.gas + .3); if (low[0] || low[1]) g.ev.push([low[0] ? low[1] ? 'againBoth' : 'lapAgain' : 'againShield', 'tank']); } // con todo lleno no hay nada que avisar
     }
-    if (g.open) { // sin bordes ni metas: solo se anotan los astros por los que pasás cerca
-      if (d.i && !d.id && !d.seen && Math.hypot(dx, dy) < Math.sqrt(d.gm / JET) + 110) { d.seen = true; g.ev.push(['found', 'pass', d]); }
+    if (g.open) { // sin bordes ni metas
       // Relojes: suman lo que tarda cada tramo, de ida o de vuelta.
       const c = MAP.rocket(Math.hypot(s.x, s.y)); g.years ??= { earth: c.earth, ship: c.ship }; if (g.clock) for (const k in g.years) g.years[k] += Math.abs(c[k] - g.clock[k]); g.clock = c;
       g.top = Math.max(g.top, Math.hypot(s.x, s.y)); explore(g); fog(g); return;
@@ -530,6 +538,6 @@ const Core = (() => {
     if (low < d.R + 18 && tp > .5 && q.r < 330) return (d.x - s.x) * s.vy - (d.y - s.y) * s.vx > 0 ? 'l' : 'r'; // astro a la derecha: empujar a la izquierda
     return low > d.R + 12 && low < 150 && q.r < 200 && tp < .5 && tp > -1.2 ? 'brake' : null;
   }
-  return { tailLen, inTail, hard, dist, now, real: MAP.real, MAP, shaded, tail, reach, RAY, inC, kms, proper, tip, throttle, newGame, newFree, snap, goHome, count, TOTAL, newMission, MISSIONS, starsFor, tick, predict, elements, place, step, kepler, orbit, mass, gravity, DT, JET, LOST, SHIP, LY };
+  return { tailLen, inTail, hard, dist, now, real: MAP.real, MAP, shaded, tail, reach, RAY, COVER, inC, kms, proper, tip, throttle, newGame, newFree, snap, goHome, count, TOTAL, newMission, MISSIONS, starsFor, tick, predict, elements, place, step, kepler, orbit, mass, gravity, DT, JET, LOST, SHIP, LY };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

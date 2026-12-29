@@ -4,11 +4,12 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const load = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const num = (n, d = 0) => n.toFixed(d); // con punto decimal
+
 // Textos: txt tiene los del idioma elegido. La primera vez se usa el del teléfono.
 let lang = load('periapsis.idioma') || (/^es/i.test(navigator.language) ? 'es' : 'en'), txt = TEXT[lang] || TEXT.en;
 const ly = n => `${num(n, 1)} <small>${txt.lightYears}</small>`;
 const INK = '#fbeed3', BG = '#1f242f', HOT = '#ff6f4e', GAS = '#8fe0c8';
-let W = 1, H = 1, z = 1, dpr = 1, g, mode = 'menu', cam = { x: 0, y: 0 }, eye = { x: 0, y: 0 }, bits = [], eggs = [], waves = [], acc = 0, last = 0, msgT = 0, overAt = 0;
+let W = 1, H = 1, V = 1, padH = 0, msgY = 150, z = 1, dpr = 1, g, mode = 'menu', cam = { x: 0, y: 0 }, eye = { x: 0, y: 0 }, lift = 0, bits = [], eggs = [], waves = [], acc = 0, last = 0, msgT = 0, overAt = 0;
 let best = +load('periapsis.lejos') || 0, mute = load('periapsis.mute') === '1';
 let mis = {}; try { mis = JSON.parse(load('periapsis.misiones')) || {}; } catch {}
 const starRow = n => [1, 2, 3].map(i => `<svg viewBox="0 0 24 24" class="${i > n ? 'no' : ''}"><path d="M12 2l3 6.6 7.2.8-5.4 4.8 1.6 7.1L12 17.7l-6.4 3.6 1.6-7.1L1.8 9.4 9 8.6z"/></svg>`).join('');
@@ -16,10 +17,12 @@ const inp = { l: 0, r: 0, f: 0, b: 0 };
 
 const stars = Array.from({ length: 130 }, (_, i) => ({ x: Math.random(), y: Math.random(), r: .5 + Math.random() * 1.3, d: .05 + (i % 3) * .09 }));
 function size() {
-  dpr = Math.min(2, devicePixelRatio || 1); W = $('stage').clientWidth; H = $('stage').clientHeight;
-  const w = Math.round(W * dpr), h = Math.round(H * dpr); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } // cambiar el tamaño borra el dibujo
+  dpr = Math.min(2, devicePixelRatio || 1); W = $('stage').clientWidth; V = $('stage').clientHeight; msgY = $('msg').offsetTop;
+  // V es todo el alto que se dibuja; H, la parte libre arriba de los botones: ahí se centra el juego. En la pantalla final los botones se van, pero la imagen no se mueve.
+  padH = $('pad').offsetHeight || padH; H = V - (mode === 'menu' || mode === 'list' ? 0 : padH); $('stage').style.setProperty('--pad', $('pad').offsetHeight + 'px');
+  const w = Math.round(W * dpr), h = Math.round(V * dpr); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } // cambiar el tamaño borra el dibujo
 }
-const ro = new ResizeObserver(size); ro.observe($('stage')); size();
+const ro = new ResizeObserver(size); ro.observe($('stage')); ro.observe($('pad')); size();
 
 /* ---- Sonido ---- */
 let au, hiss;
@@ -55,6 +58,7 @@ const sfx = { ray: () => tone(1500 + Math.random() * 500, 0, .07, 'square', .05)
 let fact = null; // lo que se cuenta de un lugar: si lo tapa un aviso, después vuelve
 function tell(t) { fact = { t, left: 3 + t.length * .055 }; say(t, false, fact.left); }
 function say(t, bad, secs = 1.8) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; msgT = secs; }
+
 // Consejos: cada uno sale cuando sirve, una vez por viaje, y deja de salir después de tres viajes.
 let seen = {}; try { seen = JSON.parse(load('periapsis.consejos')) || {}; } catch {}
 const TIPS = [
@@ -62,23 +66,31 @@ const TIPS = [
   ['puntos', () => true],
   ['vuelta', () => !g.m && !g.laps && g.gas < .6],
   ['aro', () => !g.m && g.dom.i && !g.dom.core && Math.hypot(g.s.x - g.dom.x, g.s.y - g.dom.y) < Math.sqrt(g.dom.gm / Core.JET)]];
+
+// Los consejos salen solo las primeras veces: tres en Despegar y en las misiones, una en Explorar. Se recuerda entre partidas.
+const tipKey = id => g.open ? 'x-' + id : id, fresher = id => !((seen[tipKey(id)] || 0) >= (g.open ? 1 : 3));
+function noted(id) { seen[tipKey(id)] = (seen[tipKey(id)] || 0) + 1; save('periapsis.consejos', JSON.stringify(seen)); }
+function hint(id) { // para los que duran mientras hagan falta: seguido cuenta como una sola vez
+  const h = g.hints ??= {}, on = g.s.t - (h[id] ?? -9) < 1.5; if (!on) { if (!fresher(id)) return false; noted(id); } h[id] = g.s.t; return true;
+}
 function teach() {
-  g.told ??= {}; const t = TIPS.find(([id, when]) => !g.told[id] && !(seen[id] >= 3) && when()); if (!t) return;
-  g.told[t[0]] = true; seen[t[0]] = (seen[t[0]] || 0) + 1; save('periapsis.consejos', JSON.stringify(seen)); say(txt.tip[t[0]], false, 3.2);
+  g.told ??= {}; const t = TIPS.find(([id, when]) => !g.told[id] && fresher(id) && when()); if (!t) return;
+  g.told[t[0]] = true; noted(t[0]); say(txt.tip[t[0]], false, 3.2);
 }
 function show() {
-  const h = H; $('pad').hidden = mode === 'menu' || mode === 'list'; size(); // los controles aparecen recién al arrancar
+  const h = H; $('pad').hidden = mode === 'menu' || mode === 'list' || mode === 'over'; size(); // los controles aparecen recién al arrancar
   if (mode === 'play') { cam.y += (h - H) / 2 / z; eye.y += (h - H) / 2 / z; } // al achicarse la vista, el planeta no salta
   $('menu').hidden = mode !== 'menu'; $('over').hidden = mode !== 'over'; $('paused').hidden = mode !== 'pause'; $('list').hidden = mode !== 'list'; $('brief').hidden = mode !== 'brief';
   $('bfree').querySelector('small').textContent = trip ? txt.menu.exploreOn : txt.menu.exploreSub; $('hud').hidden = mode === 'list'; $('info').style.visibility = mode === 'menu' || mode === 'over' ? 'hidden' : ''; $('bpause').style.visibility = mode === 'play' ? '' : 'hidden'; $('blang').hidden = mode !== 'menu';
 }
+
 // Explorar se guarda solo: al visitar un lugar, cada cinco segundos, al pausar, al salir y al chocar (ahí, para volver al último lugar).
 let trip = null; try { const d = JSON.parse(load('periapsis.viaje')); if (d && Array.isArray(d.visited) && d.angles) trip = d; } catch {}
 function keep() { if (g.open && !(g.dead && g.kept)) { g.kept = !!g.dead; trip = Core.snap(g); save('periapsis.viaje', JSON.stringify(trip)); } }
 addEventListener('pagehide', () => keep());
-function fresh(open) { g = Core[open ? 'newFree' : 'newGame'](Math.random() * 2 ** 31 | 0, open ? trip : undefined); g.mark = open ? 0 : best; cam.x = open ? g.s.x : 0; cam.y = open ? g.s.y : 0; eye.x = cam.x; eye.y = cam.y; bits = []; eggs = []; waves = []; fact = null; acc = 0; clearInput(); }
-function start() { audio(); if (g.m || mode !== 'menu') fresh(); mode = 'play'; show(); say(txt.msg.launch, false, 4); }
-function roam() { audio(); const on = !!trip; fresh(true); mode = 'play'; show(); say(on && g.last ? txt.msg.back : txt.msg.roam, false, 4); } // Explorar: sigue el viaje guardado, si hay
+function fresh(open) { g = Core[open ? 'newFree' : 'newGame'](Math.random() * 2 ** 31 | 0, open ? trip : undefined); g.mark = open ? 0 : best; cam.x = open ? g.s.x : 0; cam.y = open ? g.s.y : 0; eye.x = cam.x; eye.y = cam.y; lift = 0; bits = []; eggs = []; waves = []; fact = null; acc = 0; clearInput(); }
+function start() { audio(); if (g.m || mode !== 'menu') fresh(); mode = 'play'; show(); say('', false, 0); if (hint('salir')) say(txt.msg.launch, false, 4); }
+function roam() { audio(); const on = !!trip; fresh(true); mode = 'play'; show(); say('', false, 0); if (on && g.last) say(txt.msg.back, false, 4); else if (hint('pasear')) say(txt.msg.roam, false, 4); } // Explorar: sigue el viaje guardado, si hay
 let sure = -1e9; // volver a la Tierra pide un segundo toque
 function restart() {
   if (!g.open) { record(); retry(); return; }
@@ -206,7 +218,7 @@ document.addEventListener('touchmove', e => e.target.closest?.('#ms') || e.preve
 /* ---- Dibujo ---- */
 const PAL = { rock: [['#e2714f', '#b34a3a', '#f3a277'], ['#5fa8a0', '#3b7d80', '#a6d6bf'], ['#d99a4a', '#a96a34', '#f2c983'], ['#c97b86', '#96505f', '#eeb0ac']],
   gas: [['#e8b56a', '#c9803f', '#f7dca4'], ['#e59a86', '#bf6457', '#f8cdb4'], ['#8fbcb0', '#5c8f8c', '#cfe6d2'], ['#d8a7a0', '#a86a70', '#f3d6c4']],
-  moon: [['#d8ceb8', '#a89d8c', '#f2ead6']], ast: [['#a78f7c', '#7a6558', '#cdb7a0']], comet: [['#cfe3e6', '#8fb0ba', '#ffffff']],
+  moon: [['#d8ceb8', '#a89d8c', '#f2ead6']], ast: [['#a78f7c', '#7a6558', '#cdb7a0']], lump: [['#8f8378', '#675d55', '#b5a99b'], ['#7d7f86', '#595b62', '#a3a6ad'], ['#94745f', '#6b5243', '#bb9a82'], ['#7f8a80', '#5a645c', '#a6b1a6']], comet: [['#cfe3e6', '#8fb0ba', '#ffffff']],
   earth: [['#3f86b5', '#7fb573', '#a9d8ea']], luna: [['#f4f2ec', '#d3d0c8', '#ffffff']] };
 Object.assign(PAL, { venus: [['#e6c98a', '#c9a05c', '#f6e6bd']], mars: [['#d9643f', '#a8432e', '#f0987a']], mercury: [['#a89c90', '#7b7068', '#cfc5b8']], ceres: [['#9c9288', '#716860', '#c6bcb0']], jupiter: [['#e0b48a', '#b57a55', '#f5dfc2']],
   saturn: [['#e6cd92', '#c2a062', '#f7e8bf']], uranus: [['#9fd6d8', '#86c3c8', '#d3f0ee']], neptune: [['#4a78c9', '#345ba6', '#8fb3ee']], pluto: [['#cfae90', '#9c7a62', '#efdcc6']], sedna: [['#c0604a', '#8f4336', '#e09a84']], eris: [['#dfe3e6', '#b3bcc4', '#ffffff']],
@@ -226,9 +238,13 @@ const cache = new WeakMap();
 function sprite(b) { // cada astro se pinta una sola vez y después se copia
   const q = 3, R = b.R, S = Math.ceil(R * 2 + 6), k = document.createElement('canvas'); k.width = k.height = S * q;
   const x = k.getContext('2d'); x.scale(q, q); x.translate(S / 2, S / 2);
-  const P = PAL[b.is && PAL[b.is] ? b.is : b.kind] || PAL.rock, p = P[b.hue % P.length], rnd = n => { const v = Math.sin((b.id + n) * 9173.3) * 4375.5; return v - Math.floor(v); };
+  const P = b.lump ? PAL.lump : PAL[b.is && PAL[b.is] ? b.is : b.kind] || PAL.rock, p = P[b.hue % P.length], rnd = n => { const v = Math.sin((b.id + n) * 9173.3) * 4375.5; return v - Math.floor(v); };
   const disc = (X, Y, r, f) => { x.fillStyle = f; x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill(); };
-  if (b.kind === 'ast' || b.kind === 'comet') { x.beginPath(); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, r = R * (.85 + rnd(i) * .28); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fillStyle = p[0]; x.fill(); x.clip(); }
+  if (b.lump) { // peñasco: contorno abollado y alargado, nunca más grande que su círculo de choque
+    const f1 = rnd(1) * 6.28, f2 = rnd(2) * 6.28; x.beginPath(); for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283, r = R * (.79 + .13 * Math.sin(2 * a + f1) + .05 * Math.sin(3 * a + f2) + .05 * (rnd(i + 20) - .5)); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    x.closePath(); x.fillStyle = p[0]; x.fill(); x.strokeStyle = p[2]; x.lineWidth = R * .07; x.stroke(); x.clip();
+    for (let i = 0; i < 5; i++) { const a = rnd(i + 50) * 6.28, r = rnd(i + 60) * R * .55, s = R * (.07 + rnd(i + 70) * .1); disc(Math.cos(a) * r + s * .18, Math.sin(a) * r + s * .18, s, p[2]); disc(Math.cos(a) * r, Math.sin(a) * r, s, p[1]); }
+  } else if (b.kind === 'ast' || b.kind === 'comet') { x.beginPath(); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, r = R * (.85 + rnd(i) * .28); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fillStyle = p[0]; x.fill(); x.clip(); }
   else { disc(0, 0, R, p[0]); x.save(); x.beginPath(); x.arc(0, 0, R, 0, 7); x.clip(); }
   if (b.is === 'earth') {
     x.fillStyle = x.strokeStyle = p[1]; x.lineWidth = R * .05; x.lineJoin = 'round'; for (const m of LAND) { x.beginPath(); for (const q of m) x.lineTo(...globe(q, R)); x.closePath(); x.fill(); x.stroke(); }
@@ -247,6 +263,7 @@ function sprite(b) { // cada astro se pinta una sola vez y después se copia
     if (b.kind === 'rock') { x.fillStyle = '#fbeed3cc'; x.beginPath(); x.ellipse(0, -R, R * .5, R * .17, 0, 0, 7); x.fill(); }
   }
   x.fillStyle = '#0a1f2399'; x.beginPath(); x.rect(-S, -S, 2 * S, 2 * S); x.moveTo(R * .78, -R * .3); x.arc(-R * .3, -R * .3, R * 1.08, 0, 2 * Math.PI); x.fill('evenodd');
+  if (b.lump) return { k, S };
   x.strokeStyle = p[2]; x.lineWidth = Math.max(1, R * .05); x.beginPath(); x.arc(0, 0, R - x.lineWidth / 2, 2.7, 5.1); x.stroke();
   return { k, S };
 }
@@ -261,7 +278,7 @@ function halo(b) { // aro: ahí la gravedad iguala a un chorro
 // Se calcula en una imagen chica, un punto cada WELL píxeles, y se agranda suavizada.
 const WELL = 6, well = document.createElement('canvas'), wx = well.getContext('2d'); let wi;
 function wells() {
-  const w = Math.ceil(W / WELL) + 1, h = Math.ceil(H / WELL) + 1, ms = g.bodies.filter(b => b.gm).map(b => [X(b.x) / WELL, Y(b.y) / WELL, b.gm * (z / WELL) ** 2, ((b.core * 1.4 || b.R) * z / WELL) ** 2]);
+  const w = Math.ceil(W / WELL) + 1, h = Math.ceil(V / WELL) + 1, ms = g.bodies.filter(b => b.gm).map(b => [X(b.x) / WELL, Y(b.y) / WELL, b.gm * (z / WELL) ** 2, ((b.core * 1.4 || b.R) * z / WELL) ** 2]);
   if (!wi || wi.width !== w || wi.height !== h) { well.width = w; well.height = h; wi = wx.createImageData(w, h); }
   for (let j = 0, o = 3; j < h; j++) for (let i = 0; i < w; i++, o += 4) {
     let a = 0; for (const m of ms) { const dx = m[0] - i - .5, dy = m[1] - j - .5; a += m[2] / Math.max(dx * dx + dy * dy, m[3]); }
@@ -311,7 +328,7 @@ const ART = { // lo que hace reconocible a cada nebulosa famosa; unidad: su radi
   crab(q, rnd) { q.lineCap = 'round'; for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283 + rnd(i) * .3, r0 = .3 + rnd(i + 50) * .25, r1 = .62 + rnd(i + 90) * .32, b = a + (rnd(i + 130) - .5) * .9; q.strokeStyle = i % 3 ? '#f0955a80' : '#a9dce070'; q.lineWidth = .008 + rnd(i + 170) * .012; q.beginPath(); q.moveTo(Math.cos(a) * r0, Math.sin(a) * r0 * .8); q.quadraticCurveTo(Math.cos(b) * (r0 + r1) / 2, Math.sin(b) * (r0 + r1) * .4, Math.cos((a + b) / 2) * r1, Math.sin((a + b) / 2) * r1 * .8); q.stroke(); } },
 };
 function cloud(n) {
-  const x = X(n.x), y = Y(n.y), S = n.R * 2.7; if (y < -S * z / 2 || y > H + S * z / 2) return;
+  const x = X(n.x), y = Y(n.y), S = n.R * 2.7; if (y < -S * z / 2 || y > V + S * z / 2) return;
   let k = cache.get(n);
   if (!k) {
     k = document.createElement('canvas'); k.width = k.height = Math.ceil(S); cache.set(n, k); const q = k.getContext('2d'); q.translate(S / 2, S / 2);
@@ -462,8 +479,8 @@ function milky() {
     for (let i = 0; i < 60; i++) { q.save(); q.translate((rnd() - .5) * 1400, (rnd() - .5) * 80); q.scale(1, .3); const w = 45 + rnd() * 70, h = q.createRadialGradient(0, 0, 0, 0, 0, w); h.addColorStop(0, 'rgba(22,18,26,.36)'); h.addColorStop(1, 'rgba(22,18,26,0)'); q.fillStyle = h; q.beginPath(); q.arc(0, 0, w, 0, 7); q.fill(); q.restore(); }
     for (let i = 0; i < 1500; i++) { q.globalAlpha = .15 + rnd() * .45; q.fillStyle = ['#fff', '#ffe3a0', '#ffc9a0', '#cfe0ff'][i % 4]; const w = .6 + rnd() * 1.2; q.fillRect((rnd() - .5) * 1400, (rnd() + rnd() + rnd() - 1.5) * 210, w, w); }
   }
-  const S = Math.max(W, H) * 1.35, k = .006 * z, lim = (S - Math.max(W, H)) / 2, off = v => Math.max(-lim, Math.min(lim, v)); // se corre apenas, como algo muy lejano
-  c.globalAlpha = al; c.drawImage(band, W / 2 - S / 2 - off(cam.x * k), H / 2 - S / 2 + off(cam.y * k), S, S); c.globalAlpha = 1;
+  const S = Math.max(W, V) * 1.35, k = .006 * z, lim = (S - Math.max(W, V)) / 2, off = v => Math.max(-lim, Math.min(lim, v)); // se corre apenas, como algo muy lejano
+  c.globalAlpha = al; c.drawImage(band, W / 2 - S / 2 - off(cam.x * k), V / 2 - S / 2 + off(cam.y * k), S, S); c.globalAlpha = 1;
 }
 // Galaxia: se pinta de frente una sola vez; al copiarla se inclina y gira muy despacio.
 const discs = {};
@@ -537,21 +554,21 @@ let fire;
 function cosmos() { // fondo de afuera de la Vía Láctea: galaxias lejanas, la red y, al final, el resplandor del universo recién nacido
   const r = Math.hypot(g.s.x, g.s.y), M = Core.MAP, part = (a, b) => Math.max(0, Math.min(1, (r - a) / (b - a))), mod = (v, n) => (v % n + n) % n;
   const smudge = part(M.EDGE + 200, M.EDGE + 1800) * (1 - part(M.WEB + 500, M.WEB + 9500)), web = part(M.WEB - 1500, M.WEB + 9500) * .8 * (1 - .6 * part(M.LAST - 9000, M.LAST)), al = part(M.LAST - 10000, M.LAST);
-  if (smudge) for (let i = 0; i < 34; i++) { const s = stars[i], d = .08 + (i % 4) * .05; c.save(); c.translate(mod(s.x * (W + 20) - cam.x * z * d, W + 20) - 10, mod(s.y * (H + 20) + cam.y * z * d, H + 20) - 10); c.rotate(i * 1.7); c.scale(1, .3 + (i % 5) * .13); c.fillStyle = ['#cfd8ff', '#ffe6c4', '#ffd0b0'][i % 3]; for (const [w, o] of [[2.2, .16], [1.2, .3], [.5, .6]]) { c.globalAlpha = o * smudge; circ(0, 0, w * (1 + s.r)); c.fill(); } c.restore(); }
-  if (web) { const S = TILE * z, ox = cam.x * .5 * z - W / 2, oy = -cam.y * .5 * z - H / 2; c.globalAlpha = web; for (let i = Math.floor(ox / S); i * S < ox + W; i++) for (let j = Math.floor(oy / S); j * S < oy + H; j++) c.drawImage(tile(i, j), i * S - ox, j * S - oy, S + .5, S + .5); }
+  if (smudge) for (let i = 0; i < 34; i++) { const s = stars[i], d = .08 + (i % 4) * .05; c.save(); c.translate(mod(s.x * (W + 20) - cam.x * z * d, W + 20) - 10, mod(s.y * (V + 20) + cam.y * z * d, V + 20) - 10); c.rotate(i * 1.7); c.scale(1, .3 + (i % 5) * .13); c.fillStyle = ['#cfd8ff', '#ffe6c4', '#ffd0b0'][i % 3]; for (const [w, o] of [[2.2, .16], [1.2, .3], [.5, .6]]) { c.globalAlpha = o * smudge; circ(0, 0, w * (1 + s.r)); c.fill(); } c.restore(); }
+  if (web) { const S = TILE * z, ox = cam.x * .5 * z - W / 2, oy = -cam.y * .5 * z - H / 2; c.globalAlpha = web; for (let i = Math.floor(ox / S); i * S < ox + W; i++) for (let j = Math.floor(oy / S); j * S < oy + V; j++) c.drawImage(tile(i, j), i * S - ox, j * S - oy, S + .5, S + .5); }
   c.globalAlpha = 1; if (!al) return;
   if (!fire) { // manchas apenas más calientes y más frías, como en los mapas de esa luz
     fire = document.createElement('canvas'); fire.width = fire.height = 512; const q = fire.getContext('2d'); let n = 11; const rnd = () => { n = n * 16807 % 2147483647; return n / 2147483647; };
     for (let i = 0; i < 420; i++) { const x = rnd() * 512, y = rnd() * 512, w = 9 + rnd() * 30, col = i % 2 ? '255,196,96' : '130,22,30'; for (const u of [-512, 0, 512]) for (const v of [-512, 0, 512]) { if (x + u < -w || x + u > 512 + w || y + v < -w || y + v > 512 + w) continue; const f = q.createRadialGradient(x + u, y + v, 0, x + u, y + v, w); f.addColorStop(0, `rgba(${col},.3)`); f.addColorStop(1, `rgba(${col},0)`); q.fillStyle = f; q.fillRect(x + u - w, y + v - w, 2 * w, 2 * w); } }
   }
   const R = Math.hypot(cam.x, cam.y) || 1, ux = cam.x / R, uy = -cam.y / R, at = v => [W / 2 + ux * (v - R) * z, H / 2 + uy * (v - R) * z], p = at(M.LAST - 750), e = at(M.LAST + 350), f = c.createLinearGradient(...p, ...e);
-  f.addColorStop(0, 'rgba(120,24,26,0)'); f.addColorStop(.55, 'rgba(178,52,32,.75)'); f.addColorStop(1, 'rgba(222,98,40,.95)'); c.fillStyle = f; c.fillRect(0, 0, W, H);
-  c.globalAlpha = al * al * .75; const S = 512 * z, ox = mod(cam.x * .5 * z, S), oy = mod(-cam.y * .5 * z, S); for (let i = -ox; i < W; i += S) for (let j = -oy; j < H; j += S) c.drawImage(fire, i, j, S + .5, S + .5); c.globalAlpha = 1;
+  f.addColorStop(0, 'rgba(120,24,26,0)'); f.addColorStop(.55, 'rgba(178,52,32,.75)'); f.addColorStop(1, 'rgba(222,98,40,.95)'); c.fillStyle = f; c.fillRect(0, 0, W, V);
+  c.globalAlpha = al * al * .75; const S = 512 * z, ox = mod(cam.x * .5 * z, S), oy = mod(-cam.y * .5 * z, S); for (let i = -ox; i < W; i += S) for (let j = -oy; j < V; j += S) c.drawImage(fire, i, j, S + .5, S + .5); c.globalAlpha = 1;
 }
 const TINT = { sun: ['#ffe3a0', '#ffb454', '#ff8f4a'], blue: ['#f4f9ff', '#bcd6ff', '#8fb8ff'], red: ['#ff9468', '#ea5c3c', '#c4402a'], dwarf: ['#ffffff', '#cfeee6'], brown: ['#c9705a', '#8f4338', '#6b2f33'] };
 function body(b, now) {
   const x = X(b.x), y = Y(b.y), R = b.R * z;
-  const far = b.kind === 'comet' ? 220 * z : b.kind === 'galaxy' ? b.size * 1.3 * z : b.jet ? 260 * z : R * 3; if (y < -far || y > H + far || x < -far || x > W + far) return;
+  const far = b.kind === 'comet' ? 220 * z : b.kind === 'galaxy' ? b.size * 1.3 * z : b.jet ? 260 * z : R * 3; if (y < -far || y > V + far || x < -far || x > W + far) return;
   if (b.kind === 'star' || b.kind === 'dwarf') {
     const col = TINT[b.kind === 'dwarf' ? 'dwarf' : b.tint || 'sun'];
     if (b.tint) { const f = c.createRadialGradient(x, y, R * .8, x, y, R * 2), v = b.tint === 'blue' ? '150,190,255' : '255,96,56'; f.addColorStop(0, `rgba(${v},.42)`); f.addColorStop(1, `rgba(${v},0)`); c.fillStyle = f; circ(x, y, R * 2); c.fill(); }
@@ -671,14 +688,10 @@ $('bship').onclick = swap;
 
 // Naves que en vez de gas largan un haz de luz: color, y a qué distancia del centro sale por la cola, la nariz y los costados. Las que no están acá largan gas.
 const BEAMS = { roci: ['90,185,255', 13, 16, 5], falcon: ['110,215,255', 10, 13, 9], stk: ['143,224,200', 12, 13, 7] };
-function beam(col, x, y, a, f, wide) { // a: hacia dónde sale; f: intensidad
-  const L = (9 + 21 * f) * wide * (calm ? 1 : .92 + Math.random() * .16), w = 1.9 * wide * (.6 + .4 * f);
-  c.save(); c.translate(x, y); c.rotate(a);
-  for (const [k, l, rgb, al] of [[2.3, 1, col, .4], [1.2, .9, col, 1], [.45, .55, '255,255,255', .95]]) { // resplandor, haz y centro blanco
-    const s = c.createLinearGradient(0, 0, L * l, 0); s.addColorStop(0, `rgba(${rgb},${al * (.4 + .6 * f)})`); s.addColorStop(.55, `rgba(${rgb},${al * .7 * (.4 + .6 * f)})`); s.addColorStop(1, `rgba(${rgb},0)`);
-    c.fillStyle = s; c.beginPath(); c.moveTo(0, -w * k); c.quadraticCurveTo(L * l * .6, -w * k * .8, L * l, 0); c.quadraticCurveTo(L * l * .6, w * k * .8, 0, w * k); c.fill();
-  }
-  c.restore();
+function beam(col, x, y, a, f, size) { // a: hacia dónde sale; f: intensidad. Con las proporciones del chorro de la visita: largo, blanco al salir y abriéndose
+  const L = (14 + 30 * f) * size * (calm ? 1 : .95 + Math.random() * .1), w = 2 * size, s = c.createLinearGradient(0, 0, L, 0), al = .5 + .5 * f;
+  s.addColorStop(0, `rgba(255,255,255,${al})`); s.addColorStop(.22, `rgba(${col},${.9 * al})`); s.addColorStop(1, `rgba(${col},0)`);
+  c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = s; c.beginPath(); c.moveTo(0, -w); c.lineTo(L, -w * 1.95); c.lineTo(L, w * 1.95); c.lineTo(0, w); c.fill(); c.restore();
 }
 function beams([col, tail, nose, side]) {
   const f = g.jf || 0, l = g.jl || 0;
@@ -691,17 +704,17 @@ function ship() {
 }
 // Radiación: rayos sueltos con su estela, y las ráfagas, que no entran en la cola de los astros.
 const BEAM = '#d3b4ff';
-function muons(b) { // la lluvia de muones sigue para adelante, abriéndose
+function muons(b) { // la lluvia de muones sigue para adelante, abriéndose; el mensaje, solo si pegó en el planeta que estás orbitando
   const a = Math.atan2(b.vy, b.vx); for (let i = 0; i < 14; i++) { const q = a + (Math.random() - .5) * 1.1, v = 90 + Math.random() * 90; bits.push({ x: b.x, y: b.y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, l: .8, m: .8, r: .9 + Math.random() * .8, c: BEAM }); }
-  if (!g.muons && !g.burst && !g.alert) { g.muons = true; g.alert = { t: txt.egg.muon, left: 4 }; }
+  if (b.home && !g.muons && !g.burst && !g.alert) { g.muons = true; g.alert = { t: txt.egg.muon, left: 4 }; }
 }
 const glow = w => Math.max(0, Math.min(1, (w.end - g.s.t) / .5, (g.s.t - w.at + Core.RAY.warn) / .5));
-function shelter() { // zona protegida: la cola de cada astro, esfumada en la punta
-  const w = g.burst, k = glow(w), a = Math.atan2(-w.y, w.x);
+function shelter() { // zona protegida: un cono detrás de cada astro, esfumado en la punta
+  const w = g.burst, k = glow(w), a = Math.atan2(-w.y, w.x), { open, len } = Core.COVER, n = 1 + open * open, e = (Math.sqrt(open * open + n * (len * len - 1)) - open) / n, t = Math.atan2(1 + e * open, e); // e, t: dónde el costado se junta con el arco del final
   for (const q of g.systems) {
-    const r = Core.tail(q) * z, x = X(q.x), y = Y(q.y), L = r * 2.4; if (x < -r * 3 || x > W + r * 3 || y < -r * 3 || y > H + r * 3) continue;
-    c.save(); c.translate(x, y); c.rotate(a); const f = c.createLinearGradient(0, 0, L, 0); f.addColorStop(0, `rgba(143,224,200,${.34 * k})`); f.addColorStop(.6, `rgba(143,224,200,${.2 * k})`); f.addColorStop(1, 'rgba(143,224,200,.02)');
-    c.fillStyle = f; c.beginPath(); c.moveTo(0, -r); c.lineTo(L - r, -r); c.arc(L - r, 0, r, -Math.PI / 2, Math.PI / 2); c.lineTo(0, r); c.closePath(); c.fill(); c.restore();
+    const r = Core.tail(q) * z, x = X(q.x), y = Y(q.y), L = r * len; if (x < -L || x > W + L || y < -L || y > V + L) continue;
+    c.save(); c.translate(x, y); c.rotate(a); const f = c.createRadialGradient(0, 0, 0, 0, 0, L); f.addColorStop(0, `rgba(143,224,200,${.34 * k})`); f.addColorStop(.6, `rgba(143,224,200,${.2 * k})`); f.addColorStop(1, 'rgba(143,224,200,.02)');
+    c.fillStyle = f; c.beginPath(); c.moveTo(0, -r); c.arc(0, 0, L, -t, t); c.lineTo(0, r); c.closePath(); c.fill(); c.restore();
   }
 }
 function rays(now) {
@@ -709,9 +722,9 @@ function rays(now) {
   if (w) {
     const on = g.s.t >= w.at, k = glow(w);
     const D = Math.hypot(W, H) / 2, px = W / 2 - w.x * D, py = H / 2 + w.y * D, f = c.createLinearGradient(px, py, px + w.x * D * .7, py - w.y * D * .7), v = k * (on ? .5 : .5 + (calm ? 0 : .14 * Math.sin(now * 9))); // brillo del lado por el que viene
-    f.addColorStop(0, `rgba(190,140,255,${v})`); f.addColorStop(1, 'rgba(190,140,255,0)'); c.fillStyle = f; c.fillRect(0, 0, W, H);
+    f.addColorStop(0, `rgba(190,140,255,${v})`); f.addColorStop(1, 'rgba(190,140,255,0)'); c.fillStyle = f; c.fillRect(0, 0, W, V);
     if (on) { // trazos que barren la pantalla, fijos al mundo
-      const L = Math.hypot(W, H) / z + 80, t = g.s.t * 520; c.strokeStyle = BEAM; c.lineWidth = 1.3; c.globalAlpha = .75 * k; c.beginPath();
+      const L = Math.hypot(W, 2 * V - H) / z + 80, t = g.s.t * 520; c.strokeStyle = BEAM; c.lineWidth = 1.3; c.globalAlpha = .75 * k; c.beginPath();
       const cu = cam.x * w.x + cam.y * w.y, cv = cam.x * -w.y + cam.y * w.x, m = v => ((v % L) + L) % L;
       for (let i = 0; i < 90; i++) {
         const p = m(((i * .7549) % 1) * L + t * (.85 + i % 5 * .08) - cu) - L / 2 + cu, q = m(((i * .5698) % 1) * L - cv) - L / 2 + cv, x = p * w.x - q * w.y, y = p * w.y + q * w.x;
@@ -753,10 +766,10 @@ function paint() { // el fondo tiñe también la parte de abajo y los botones
   return shown = css;
 }
 function dust() { // Explorar: polvo de los cinturones, solo de fondo, y el borde donde termina el viento del Sol
-  const q = 25, r0 = Math.hypot(cam.x, cam.y), v = Math.hypot(W, H) / 2 / z, hz = Core.MAP.HELIO;
+  const q = 25, r0 = Math.hypot(cam.x, cam.y), v = Math.hypot(W, 2 * V - H) / 2 / z, hz = Core.MAP.HELIO;
   if (Math.abs(r0 - hz) < v + 80) for (const [d, col] of [[-26, '80,170,150'], [0, '70,120,200'], [26, '120,90,190']]) { c.strokeStyle = `rgba(${col},.16)`; c.lineWidth = 26 * z; circ(X(0), Y(0), (hz + d) * z); c.stroke(); }
   const m = Core.MAP.BELTS.find(m => r0 > m.r0 - v && r0 < m.r1 + v); if (!m) return; c.fillStyle = m.ice ? '#cfe3e6' : '#cdb7a0';
-  const i0 = Math.floor((cam.x - W / 2 / z) / q), i1 = Math.ceil((cam.x + W / 2 / z) / q), j0 = Math.floor((cam.y - H / 2 / z) / q), j1 = Math.ceil((cam.y + H / 2 / z) / q);
+  const i0 = Math.floor((cam.x - W / 2 / z) / q), i1 = Math.ceil((cam.x + W / 2 / z) / q), j0 = Math.floor((cam.y - (V - H / 2) / z) / q), j1 = Math.ceil((cam.y + H / 2 / z) / q);
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
     const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5, a = h - Math.floor(h), k = a * 97 % 1, x = (i + a) * q, y = (j + k) * q, d = Math.hypot(x, y); if (d < m.r0 || d > m.r1) continue;
     c.globalAlpha = .16 + .34 * k * k; circ(X(x), Y(y), (.7 + 2 * (a * 31 % 1) ** 3) * z); c.fill();
@@ -771,32 +784,43 @@ function names() { // Explorar: cada lugar con su nombre debajo
   c.globalAlpha = 1;
 }
 function signs(home) { // Explorar: en el borde de la pantalla, hacia dónde quedan los lugares sin visitar más cercanos
-  const E = 8, sx = Math.max(20, Math.min(W - 20, X(g.s.x))), sy = Math.max(20, Math.min(H - 20, Y(g.s.y))), used = [], near = [];
+  const E = 8, sx = Math.max(20, Math.min(W - 20, X(g.s.x))), sy = Math.max(20, Math.min(H - 20, Y(g.s.y))), used = [], near = [], tags = [];
   for (const q of g.spots.values()) if (!g.visited.has(q.id)) { const d = Math.hypot(q.x - g.s.x, q.y - g.s.y); if (d < 3600) near.push([d, q]); }
   for (const [d, q] of near.sort((a, b) => a[0] - b[0]).slice(0, 3)) {
     const x = X(q.x), y = Y(q.y), r = Math.max(10, q.R) * z; if (x > -r && x < W + r && y > -r && y < H + r) continue;
     const dx = x - sx, dy = y - sy, kx = ((dx > 0 ? W - E : E) - sx) / (dx || 1e-9), ky = ((dy > 0 ? H - E : E) - sy) / (dy || 1e-9), side = kx < ky, k = Math.min(kx, ky); // sobre la línea que va de la nave al lugar
     let px = sx + dx * k, py = sy + dy * k; const way = side ? py > H / 2 ? -4 : 4 : px > W / 2 ? -4 : 4;
-    while (used.some(u => Math.hypot(u[0] - px, u[1] - py) < 16) || home && Math.hypot(home[0] - px, home[1] - py) < 33) if (side) py += way; else px += way;
+    while (used.some(u => Math.hypot(u[0] - px, u[1] - py) < 16) || home && Math.hypot(home[0] - px, home[1] - py) < home[2]) if (side) py += way; else px += way;
     used.push([px, py]); c.globalAlpha = .9 - .45 * Math.min(1, d / 3600); c.fillStyle = '#f2c983'; c.save(); c.translate(px, py); c.rotate(Math.atan2(dy, dx)); c.beginPath(); c.moveTo(6, 0); c.lineTo(-4, -5); c.lineTo(-4, 5); c.fill(); c.restore();
+    const name = !q.secret && txt.place[q.pair || q.id]; if (!name) continue; // las sorpresas no se anuncian
+    c.font = '600 11px Barlow, system-ui, sans-serif'; const w = c.measureText(name).width, ty = Math.max(12, Math.min(H - 5, py + 4));
+    for (const s of px > W / 2 ? [-1, 1] : [1, -1]) { // al costado de la flecha, hacia adentro; si no entra o pisa otra cosa, del otro lado
+      const x0 = s > 0 ? px + 10 : px - 10 - w; if (x0 < 4 || x0 + w > W - 4) continue;
+      if (tags.some(u => x0 < u[1] + 4 && x0 + w > u[0] - 4 && Math.abs(ty - u[2]) < 13) || used.some(u => u[0] > x0 - 7 && u[0] < x0 + w + 7 && Math.abs(u[1] - py) < 12) || home && home[0] > x0 - home[2] && home[0] < x0 + w + home[2] && Math.abs(home[1] - py) < home[2]) continue;
+      tags.push([x0, x0 + w, ty]); c.globalAlpha = .55; c.fillStyle = INK; c.textAlign = 'left'; c.fillText(name, x0, ty); break;
+    }
   }
   c.globalAlpha = 1;
 }
-function compass() { // hacia dónde queda la Tierra, cuando no se ve
+function compass() { // hacia dónde queda la Tierra, cuando no se ve: al alejarse, la Tierra se achica hasta que queda solo una flecha azul contra el borde
   const b = g.home.bodies[0], x = X(b.x), y = Y(b.y), r = b.R * z; if (x > -r && x < W + r && y > -r && y < H + r) return;
-  const x0 = 34, y0 = 212, x1 = W - 34, y1 = H - 40, mx = W / 2, my = (y0 + y1) / 2, dx = x - mx, dy = y - my, k = Math.min((x1 - mx) / Math.abs(dx || 1e-9), (y1 - my) / Math.abs(dy || 1e-9)), a = Math.atan2(dy, dx);
-  let s = cache.get(b); if (!s) cache.set(b, s = sprite(b)); const S = s.S * 7 / b.R;
-  c.save(); c.translate(mx + dx * k, my + dy * k); c.fillStyle = `rgba(${sky().map(v => Math.round(v * .6))},.7)`; circ(0, 0, 25); c.fill(); c.drawImage(s.k, -S / 2, -S / 2, S, S);
-  c.fillStyle = INK; c.rotate(a); c.beginPath(); c.moveTo(19, 0); c.lineTo(11, -5); c.lineTo(11, 5); c.fill(); c.restore(); return [mx + dx * k, my + dy * k];
+  const far = Math.hypot(b.x - g.s.x, b.y - g.s.y), u = Math.max(0, Math.min(1, 1 - (far - 450) / 900)), edge = 13 + 23 * u; // u: 1 recién salida de la pantalla, 0 lejos
+  const x0 = edge, y0 = roof() + 10, x1 = W - edge, y1 = H - edge, mx = W / 2, my = (y0 + y1) / 2, dx = x - mx, dy = y - my, k = Math.min((x1 - mx) / Math.abs(dx || 1e-9), (y1 - my) / Math.abs(dy || 1e-9)), a = Math.atan2(dy, dx), px = mx + dx * k, py = my + dy * k;
+  c.save(); c.translate(px, py); c.globalAlpha = Math.max(.35, Math.min(1, Math.hypot(px - X(g.s.x), py - Y(g.s.y)) / 90)); // si la nave anda cerca, se aclara
+  if (u > .05) {
+    let s = cache.get(b); if (!s) cache.set(b, s = sprite(b)); const S = s.S * 7 / b.R * u;
+    c.fillStyle = `rgba(${sky().map(v => Math.round(v * .6))},${.7 * u})`; circ(0, 0, 25 * u); c.fill(); c.drawImage(s.k, -S / 2, -S / 2, S, S);
+  }
+  c.fillStyle = '#62b4ee'; c.rotate(a); c.translate(13 * u, 0); c.beginPath(); c.moveTo(7, 0); c.lineTo(-4, -6); c.lineTo(-4, 6); c.fill(); c.restore(); return [px, py, 17 + 16 * u];
 }
 function draw(now) {
-  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = paint(); c.fillRect(0, 0, W, H);
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = paint(); c.fillRect(0, 0, W, V);
   const lone = g.open ? 1 - .8 * Math.max(0, Math.min(1, (Math.hypot(g.s.x, g.s.y) - Core.MAP.EDGE) / 2000)) : 1; // entre las galaxias casi no hay estrellas
-  for (const s of stars) { const m = (v, n) => (v % n + n) % n; c.globalAlpha = (.25 + s.d * 2.2) * lone; c.fillStyle = INK; c.fillRect(m(s.x * W - cam.x * z * s.d, W), m(s.y * H + cam.y * z * s.d, H), s.r, s.r); }
+  for (const s of stars) { const m = (v, n) => (v % n + n) % n; c.globalAlpha = (.25 + s.d * 2.2) * lone; c.fillStyle = INK; c.fillRect(m(s.x * W - cam.x * z * s.d, W), m(s.y * V + cam.y * z * s.d, V), s.r, s.r); }
   c.globalAlpha = 1; if (g.open) { milky(); cosmos(); dust(); } wells(); if (g.open) { for (const n of g.clouds) if (n.art) cloud(n); for (const m of g.soft) if (m.soft === 'void') hollow(m); else if (m.soft !== 'cloud') cluster(m); } // las nebulosas famosas quedan de fondo
   if (g.mark && mode !== 'menu') { // hasta dónde llegaste en tu mejor viaje
     const r = markR(), a = Math.atan2(cam.y, cam.x), x = X(Math.cos(a) * r), y = Y(Math.sin(a) * r); // un círculo alrededor de la Tierra
-    if (Math.abs(Math.hypot(cam.x, cam.y) - r) * z < Math.hypot(W, H) / 2) {
+    if (Math.abs(Math.hypot(cam.x, cam.y) - r) * z < Math.hypot(W, 2 * V - H) / 2) {
       c.globalAlpha = g.beat ? .6 : 1; c.strokeStyle = c.fillStyle = '#f2c983'; c.lineWidth = 2; c.setLineDash([12, 8]); circ(X(0), Y(0), r * z); c.stroke(); c.setLineDash([]);
       c.font = '700 14px Barlow, system-ui, sans-serif'; c.textAlign = 'center'; const t = g.beat ? txt.hud.recordBeaten : txt.hud.record(num(g.mark, 1)), w = c.measureText(t).width / 2 + 12; c.fillText(t, Math.max(w, Math.min(W - w, x)), y - 9); c.globalAlpha = 1;
     }
@@ -846,6 +870,7 @@ function draw(now) {
 }
 
 // Cuánto se corre la cámara de más: nada en el centro, y todo lo que haga falta para que la nave no pase del 62 % de media pantalla.
+const roof = () => Math.min(msgY + 54, H * .42); // alto de las barras y los mensajes: ahí arriba no debería meterse la nave
 function tug(o, half) { const a = Math.abs(o), m = half * .3, L = half * .62; return a < m ? 0 : Math.sign(o) * (a - m - (L - m) * (1 - Math.exp(-(a - m) / (L - m)))); }
 function frame(ms) {
   requestAnimationFrame(frame);
@@ -876,11 +901,11 @@ function frame(ms) {
       if (g.alert && (g.alert.left -= dt) <= 0) g.alert = null;
       const tip = Core.tip(g); if (fact && (fact.left -= dt) <= 0) fact = null;
       if (g.lost) say(txt.msg.tooFar(Math.ceil(Core.LOST - g.lost)), true, .2);
-      else if (tip === 'l' || tip === 'r') say(txt.msg.steer(tip === 'l' ? '◀' : '▶'), true, .3);
+      else if (tip === 'l' || tip === 'r') say(txt.msg.steer, true, .3);
       else if (g.alert) say(g.alert.t, false, .2); // radiación: antes que los consejos de órbita
       else if (!g.m && g.rocks.some(b => b.is === 'b612' && Math.hypot(b.x - g.s.x, b.y - g.s.y) < 230)) say(txt.egg.b612, false, 2.5); // mientras está cerca; los avisos de choque van primero
-      else if (tip === 'brake' && g.gas > 0) say(txt.msg.brakeNow, false, .3);
-      else if (tip === 'wait' && msgT < .3) say(txt.msg.inOrbit, false, .3);
+      else if (tip === 'brake' && g.gas > 0 && hint('frenar')) say(txt.msg.brakeNow, false, .3);
+      else if (tip === 'wait' && msgT < .3 && hint('orbita')) say(txt.msg.inOrbit, false, .3);
       else if (g.gas <= 0 && (inp.l || inp.r || inp.f || inp.b)) say(g.m ? txt.msg.gas.empty : g.open ? txt.msg.gas.emptyRoam : txt.msg.gas.emptyTrip, true, .6);
       else if (g.hold > .1) say(txt.msg.hold, false, .2);
       else if (fact && msgT <= 0) say(fact.t, false, fact.left);
@@ -900,9 +925,11 @@ function frame(ms) {
   if (g.m) { const [vx, vy, vw, vh] = g.m.view; z = Math.min(W / vw, H / vh); cam.x = vx; cam.y = vy; } else z = Math.max(.55, Math.min(W / 430, H / 620));
   const k = g.m ? 0 : 1 - Math.exp(-dt * 2.6); eye.x += (tx - eye.x) * k; eye.y += (ty - eye.y) * k;
   // La cámara sigue a la nave con retraso (eye); cerca del borde ese retraso se va comprimiendo, para que la nave nunca llegue hasta ahí.
-  if (!g.m) { const on = mode === 'menu' ? 0 : 1; cam.x = eye.x + on * tug(g.s.x - eye.x, W / 2 / z); cam.y = eye.y + on * tug(g.s.y - eye.y, H / 2 / z); }
-  $('score').style.display = g.m ? 'none' : ''; $('score').innerHTML = g.open ? away(Math.hypot(g.s.x, g.s.y)).join(' <small>').replace('\n', '<br>') + '</small>' : ly(Math.floor(Core.now(g) * 10) / 10);
-  $('read').innerHTML = (g.m ? `<b>${txt.mission[g.m.id].goal}</b>` : '') + `${txt.hud.speed} = ${speed()}`.replace(/ /g, '\u00a0')
+  // lift baja el centro de la imagen, para que quede en el medio de lo que está libre debajo de las barras y los mensajes.
+  if (!g.m) { const on = mode === 'menu' ? 0 : 1; lift += (on * roof() / 2 / z - lift) * k; cam.x = eye.x + on * tug(g.s.x - eye.x, W / 2 / z); cam.y = eye.y + lift + on * tug(g.s.y - eye.y, H / 2 / z - lift); }
+  $('score').style.display = g.m ? 'none' : ''; const vel = `${txt.hud.speed} ${speed()}`.replace(/ /g, '\u00a0');
+  $('score').innerHTML = (g.open ? away(Math.hypot(g.s.x, g.s.y)).join(' <small>').replace('\n', '<br>') + '</small>' : ly(Math.floor(Core.now(g) * 10) / 10)).replace('<small>', '<div><small>') + `<span>${vel}</span></div>`; // al lado del número: la unidad y, abajo, la velocidad
+  $('read').innerHTML = (g.m ? `<b>${txt.mission[g.m.id].goal}</b>${vel}` : '')
     + `<div class="gas${g.rays ? ' two' : ''}${g.gas < .25 ? ' low' : ''}"><span>${txt.hud.gas}</span> <div><i style="width:${g.gas * 100}%"></i></div></div>`
     + (g.rays ? `<div class="gas two shield${g.shield < .25 ? ' low' : ''}"><span>${txt.hud.shield}</span> <div><i style="width:${g.shield * 100}%"></i></div></div>` : '');
   const ecc = !!g.m && g.m.id === 'circular' && mode !== 'over'; $('ecc').hidden = !ecc; $('stage').classList.toggle('ecc', ecc); // en esa misión, e va grande y al centro

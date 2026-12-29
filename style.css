@@ -1,57 +1,116 @@
+/* ---- Colores ----
+   El juego cambia --bg, --dark, --key y --edge según la zona (en game.js); acá están los del inicio. */
 :root{color-scheme:dark;--bg:#1f242f;--dark:22 25 33;--deep:rgb(var(--dark));--key:#303849;--edge:#262c39;--ink:#fbeed3;--dim:#a9c0b8;--hot:#ff6f4e;--gas:#8fe0c8}
+
+/* ---- Base de la página ---- */
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Barlow,"Avenir Next",system-ui,sans-serif;overflow:hidden;
-  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:flex;flex-direction:column}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Barlow,"Avenir Next",system-ui,sans-serif;overflow:hidden; touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:flex;flex-direction:column}
 [hidden]{display:none!important}
 #stage{position:relative;flex:1;min-height:0;overflow:hidden}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+/* ---- Arriba a la izquierda: distancia, velocidad y barras ---- */
 h1,h2,#score{font-family:Righteous,"Avenir Next",system-ui,sans-serif;font-weight:400;margin:0;line-height:1.05}
-#hud{z-index:1;position:absolute;inset:10px 14px auto;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
-#score{font-size:44px;white-space:nowrap}#score small{font-size:.42em}#score small:has(br){display:inline-block;font-size:.36em;line-height:1.1;vertical-align:.02em}#fin small{display:block;font-size:.3em;margin-top:4px}
-#read{font-weight:700;font-size:18px;line-height:1.4;font-variant-numeric:tabular-nums}
-#read b{display:block;font-size:16px;line-height:1.3;margin-bottom:2px}
-#read .gas{display:flex;align-items:center;gap:8px}#read .gas div{width:120px;height:9px;border-radius:5px;background:#ffffff2e;overflow:hidden}
-#read i{display:block;height:100%;background:var(--gas)}#read .gas.two span{min-width:3.4em}#read .gas.shield i{background:#b9a2ff}#read .gas.low i{background:var(--hot)}#read .low div{background:#ff6f4e55}
+#hud{z-index:1;position:absolute;inset:10px 14px auto;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none} /* margen de arriba y de los costados */
+#score{display:flex;align-items:center;gap:8px;font-size:38px;white-space:nowrap} /* número grande de la distancia */
+#score small{display:block;font-size:.42em;line-height:1.1} /* la unidad: años luz, UA, km */
+#score small:has(br){font-size:.36em}
+#score span{display:block;font:500 14px/1.2 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums} /* la velocidad, debajo de la unidad */
+#fin small{display:block;font-size:.3em;margin-top:4px}
+#read{font-weight:500;font-size:14px;line-height:1.2;font-variant-numeric:tabular-nums} /* letra de gas y escudo (y de la velocidad, en Misiones) */
+#read b{display:block;font-size:16px;line-height:1.3;margin-bottom:2px} /* objetivo de la misión */
+#read .gas{display:flex;align-items:center;gap:8px} /* espacio entre la palabra y la barra */
+#read .gas div{width:120px;height:6px;border-radius:5px;background:#ffffff2e;overflow:hidden} /* largo y grosor de las barras */
+#read i{display:block;height:100%;background:var(--gas)}
+#read .gas.two span{min-width:3.4em} /* ancho de la palabra, para alinear las dos barras */
+#read .gas.shield i{background:#b9a2ff} /* color del escudo */
+#read .gas.low i{background:var(--hot)} /* color cuando queda poco */
+#read .low div{background:#ff6f4e55}
+
+/* ---- Arriba a la derecha: idioma, pantalla completa, sonido y pausa ---- */
 #hud nav{flex:none;display:flex;gap:4px;pointer-events:auto}
 #hud nav button{width:44px;height:44px;padding:11px;background:none;border:0;color:var(--ink);border-radius:50%}
 #hud #blang{padding:0;font:700 16px Barlow,system-ui,sans-serif}
 #hud #bpause{background:var(--key);margin-left:4px}
-#msg{white-space:pre-line;text-wrap:balance;position:absolute;top:150px;left:16px;right:16px;text-align:center;font-weight:700;font-size:18px;pointer-events:none;text-shadow:0 0 8px var(--bg),0 0 3px var(--bg)}
-#ecc{position:absolute;top:132px;left:0;right:0;text-align:center;font:400 38px/1 Righteous,system-ui,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none;text-shadow:0 0 8px var(--bg)}#ecc.ok{color:var(--gas)}.ecc #msg{top:178px}
-#sum,#clock{white-space:pre-line}#clock{text-align:center}#clock:empty{display:none}#sum b{color:#f2c983}
-#msg.bad{color:var(--hot)}
+
+/* ---- Mensajes en el medio ----
+   La cámara usa el top de #msg para que la nave no se meta debajo del texto. */
+#msg{white-space:pre-line;text-wrap:balance;position:absolute;top:150px;left:16px;right:16px;text-align:center;font-weight:700;font-size:18px;pointer-events:none;text-shadow:0 0 8px var(--bg),0 0 3px var(--bg)} /* top: altura de los mensajes */
+#ecc{position:absolute;top:132px;left:0;right:0;text-align:center;font:400 38px/1 Righteous,system-ui,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none;text-shadow:0 0 8px var(--bg)} /* la e grande de la misión de la órbita circular */
+#ecc.ok{color:var(--gas)}
+.ecc #msg{top:178px}
+
+/* ---- Pantallas que tapan el juego: inicio, final, pausa, misiones ---- */
+#sum,#clock{white-space:pre-line}
+#clock{text-align:center}
+#clock:empty{display:none}
+#sum b{color:#f2c983}
+#msg.bad{color:var(--hot)} /* avisos de peligro */
 .panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:7vh 24px 18px;border:0}
 .panel h1{font-size:clamp(44px,14vw,64px)}
 .panel h2{font-size:38px}
 .panel p{margin:8px 0 0;max-width:34ch}
 #menu,#list{padding-bottom:max(18px,env(safe-area-inset-bottom,0px))}
 #over,#paused{background:rgb(var(--dark)/.85);justify-content:center;padding-block:18px}
-#over .big{font:400 92px/1 Righteous,system-ui,sans-serif;margin-top:14px}
+#over .big{font:400 92px/1 Righteous,system-ui,sans-serif;margin-top:14px} /* número grande del final */
+
+/* ---- Botones de esas pantallas ---- */
 .go{margin-top:18px;min-height:52px;padding:0 30px;border:0;border-radius:26px;background:var(--hot);color:#2b0f08;font:700 18px Barlow,system-ui,sans-serif;cursor:pointer}
-#menu .row{margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:calc(100% + 24px);max-width:420px}#menu .go{padding:9px 4px;font-size:17px;line-height:1.2;border-radius:20px}#menu .go small{display:block;font-size:13px;font-weight:500;opacity:.85}
-#bship{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:0;border:0;border-radius:50%;background:none;color:var(--dim);cursor:pointer}#bship span{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font:500 15px Barlow,system-ui,sans-serif}#menu .row{position:relative}
+#menu .row{margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:calc(100% + 24px);max-width:420px}
+#menu .go{padding:9px 4px;font-size:17px;line-height:1.2;border-radius:20px}
+#menu .go small{display:block;font-size:13px;font-weight:500;opacity:.85}
+#bship{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:0;border:0;border-radius:50%;background:none;color:var(--dim);cursor:pointer} /* zona para tocar y cambiar de nave */
+#bship span{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font:500 15px Barlow,system-ui,sans-serif}
+#menu .row{position:relative}
 .alt{background:var(--key);color:var(--ink)}
-.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}.row .go{margin:0;padding:0 24px}
-.st{display:inline-flex;gap:3px;color:#f2c983}.st svg{width:20px;height:20px}.st .no{color:#ffffff2b}
-#fst{margin-top:18px}#fst svg{width:52px;height:52px}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+.row .go{margin:0;padding:0 24px}
+
+/* ---- Estrellas de las misiones ---- */
+.st{display:inline-flex;gap:3px;color:#f2c983}
+.st svg{width:20px;height:20px}
+.st .no{color:#ffffff2b}
+#fst{margin-top:18px}
+#fst svg{width:52px;height:52px}
+
+/* ---- Lista de misiones ---- */
 #list{background:var(--bg);padding:14px 16px 0;cursor:auto;align-items:stretch}
 #list header{display:flex;align-items:center;gap:6px;max-width:560px;width:100%;margin:0 auto 8px}
 #list header button{width:44px;height:44px;padding:11px;border:0;background:none;color:var(--ink)}
 #list h2{font-size:30px}
 #ms{overflow-y:auto;touch-action:pan-y;flex:1;min-height:0;max-width:560px;width:100%;margin:0 auto;padding-bottom:16px;display:flex;flex-direction:column;gap:8px}
 #ms button{flex:none;display:grid;grid-template:auto auto/minmax(0,1fr) auto;gap:2px 10px;align-items:center;text-align:left;min-height:60px;padding:9px 16px;border:0;border-radius:16px;background:var(--key);color:var(--ink);font:500 14px/1.3 Barlow,system-ui,sans-serif;touch-action:pan-y;cursor:pointer}
-#ms b{font-size:17px}#ms .st{grid-area:1/2/3/3}#ms span{color:var(--dim)}
-#brief{justify-content:flex-end;padding-bottom:16px}
+#ms b{font-size:17px}
+#ms .st{grid-area:1/2/3/3}
+#ms span{color:var(--dim)}
+
+/* ---- Presentación de cada misión, y lugar para los botones en la pausa ---- */
+#brief{justify-content:flex-end;padding-bottom:calc(16px + var(--pad,0px))}
+#paused{padding-bottom:calc(18px + var(--pad,0px))}
 #brief>div{background:rgb(var(--dark)/.93);border-radius:22px;padding:16px 18px 18px;max-width:440px;width:100%}
-#brief h2{font-size:28px}#brief #bg1{font-weight:700;font-size:17px;max-width:none}#brief #bh{color:var(--dim);font-size:15px;max-width:none}
-#pad{flex:none;background:var(--deep);padding:8px 12px max(14px,env(safe-area-inset-bottom,0px))}
-#keys{display:grid;grid-template:62px 62px/1fr 1fr 1fr;gap:8px;max-width:520px;margin:auto}
+#brief h2{font-size:28px}
+#brief #bg1{font-weight:700;font-size:17px;max-width:none}
+#brief #bh{color:var(--dim);font-size:15px;max-width:none}
+
+/* ---- Abajo: botones para manejar la nave ---- */
+#pad{position:absolute;inset:auto 0 0;z-index:1;padding:8px 12px max(14px,env(safe-area-inset-bottom,0px))}
+#keys{display:grid;grid-template:62px 62px/1fr 1fr 1fr;gap:8px;max-width:520px;margin:auto} /* alto de los botones: 62px cada fila */
 #keys button{border:0;border-radius:18px;background:var(--key);color:var(--ink);font:700 14px/1 Barlow,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;touch-action:none;box-shadow:inset 0 -4px var(--edge)}
-#keys button.on{background:var(--gas);color:var(--deep);box-shadow:none}
-#kl,#kr{grid-row:1/3}#kl{grid-column:1}#kf,#kb{grid-column:2}#kr{grid-column:3;grid-row:1/3}#kf{grid-row:1}#kb{grid-row:2}
+#keys button.on{background:var(--gas);color:var(--deep);box-shadow:none} /* apretado */
+#kl,#kr{grid-row:1/3}
+#kl{grid-column:1}
+#kf,#kb{grid-column:2}
+#kr{grid-column:3;grid-row:1/3}
+#kf{grid-row:1}
+#kb{grid-row:2}
+
+/* ---- Íconos ---- */
 svg{width:22px;height:22px;fill:currentColor;display:block;pointer-events:none}
 #kl svg,#kr svg{width:34px;height:34px}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-@media(max-height:600px){#over h2{font-size:24px}#over .big{font-size:72px}#ecc{top:129px;font-size:28px}#keys{grid-template-rows:46px 46px}}
-@media(max-width:374px){#score{font-size:36px}#score small{font-size:.36em}}
+
+/* ---- Pantallas chicas o acostadas ---- */
+@media(max-height:600px){#over h2{font-size:24px}#over .big{font-size:72px}#ecc{top:129px;font-size:28px}#keys{grid-template-rows:46px 46px}} /* poca altura */
+@media(orientation:landscape) and (max-height:600px){#msg{top:12px;left:240px;right:200px}} /* teléfono acostado: mensajes arriba, al medio */
+@media(max-width:374px){#score{font-size:36px}#score small{font-size:.36em}} /* teléfonos angostos */

@@ -30,7 +30,7 @@ const TEXT = {
       back: 'Seguís tu viaje',
       newRecord: '¡Superaste tu récord!',
       noFullscreen: 'Este navegador no permite pantalla completa',
-      steer: arrow => `Vas a chocar: empujá con ${arrow}`,
+      steer: 'Vas a chocar',
       brakeNow: 'Frená ahora para entrar en órbita',
       inOrbit: '¡En órbita! Soltá todo y esperá la vuelta',
       hold: 'Mantené así…',
@@ -58,7 +58,7 @@ const TEXT = {
       flybyInside: 'Pasá por el lado de afuera de la luna',
       eightCross: '¡Falta cruzar por el medio!',
       eightHalf: 'Media vuelta: ahora la otra, para el otro lado',
-      found: q => q.secret ? TEXT.es.egg[q.id] : q.id ? TEXT.es.fact[q.id] : q.type ? TEXT.es.type[q.type] : '', // los lugares del mapa ya llevan su nombre dibujado
+      found: q => q.secret ? TEXT.es.egg[q.id] : q.id ? TEXT.es.fact[q.id] : '', // los lugares del mapa ya llevan su nombre dibujado
       zone: id => TEXT.es.zone[id],
     },
     egg: {
@@ -263,11 +263,10 @@ const TEXT = {
       jades: 'Una de las galaxias más lejanas que se conocen',
     },
     zone: { belt: 'Cinturón de asteroides', kuiper: 'Cinturón de Kuiper', helio: 'Hasta acá llega el viento del Sol', oort: 'Nube de Oort:\nacá duermen los cometas', out: 'Saliste del sistema solar', center: 'El centro de la Vía Láctea', edge: 'Saliste de la Vía Láctea', web: 'La red cósmica:\ncada punto es una galaxia', last: 'La luz más antigua del universo.\nMás allá no se puede ver.' },
-    type: { rock: 'Planeta rocoso', gas: 'Gigante gaseoso', star: 'Estrella', binary: 'Estrella doble', dwarf: 'Enana blanca', hole: 'Agujero negro', galaxy: 'Galaxia', rogue: 'Planeta errante, sin estrella' },
     crash: {
       helix: 'Chocaste con la estrella que hay en el centro', ring: 'Chocaste con la estrella que hay en el centro', dumbbell: 'Chocaste con la estrella que hay en el centro', catseye: 'Chocaste con la estrella que hay en el centro',
       rock: 'Chocaste con un planeta rocoso', gas: 'Chocaste con un gigante gaseoso', star: 'Chocaste con una estrella', dwarf: 'Chocaste con una enana blanca',
-      rogue: 'Chocaste con un planeta errante', moon: 'Chocaste con una luna', ast: 'Chocaste con un asteroide', comet: 'Chocaste con un cometa', sat: 'Chocaste con un satélite',
+      moon: 'Chocaste con una luna', ast: 'Chocaste con un asteroide', comet: 'Chocaste con un cometa', sat: 'Chocaste con un satélite',
       earth: 'Chocaste con la Tierra', luna: 'Chocaste con la Luna', ray: 'La radiación destruyó la nave', b612: 'Chocaste con el asteroide B-612',
       tatoo: 'Chocaste con uno de los soles de Tatooine', tatooine: 'Chocaste con Tatooine', deathstar: 'Chocaste con la Estrella de la Muerte',
       sgr: 'Te tragó Sagitario A*', crab: 'Chocaste con el púlsar del Cangrejo', sun: 'Chocaste con el Sol', halley: 'Chocaste con el cometa Halley', ice: 'Chocaste con un cometa dormido', chip: 'Chocaste con un bloque de hielo',
@@ -277,7 +276,7 @@ const TEXT = {
     over: {
       paused: 'En pausa',
       trip: (bodies, orbits) => `${bodies} ${bodies === 1 ? 'astro visitado' : 'astros visitados'} y ${orbits} ${orbits === 1 ? 'órbita' : 'órbitas'}`,
-      farthest: 'años luz como máximo',
+      farthest: 'años luz',
       newRecord: '¡Récord nuevo!',
       record: x => `Récord: ${x} años luz`,
       fromEarth: unit => `${unit} de la Tierra`,
@@ -320,7 +319,7 @@ const TEXT = {
       tagline: 'Travel among planets, moons and stars using their gravity.',
       launch: 'Launch', launchSub: 'go far',
       missions: 'Missions', missionsSub: 'with goals',
-      explore: 'Explore', exploreSub: 'the universe', exploreOn: 'continue your trip',
+      explore: 'Explore', exploreSub: 'the universe', exploreOn: 'continue the trip',
       home: 'Home', ship: 'Tap the ship to change it',
     },
     button: {
@@ -339,7 +338,7 @@ const TEXT = {
       back: 'Your trip continues',
       newRecord: 'You beat your record!',
       noFullscreen: 'This browser does not allow full screen',
-      steer: arrow => `You're going to crash: push ${arrow}`,
+      steer: "You're going to crash",
       brakeNow: 'Brake now to enter orbit',
       inOrbit: 'In orbit! Let go and wait for the full lap',
       hold: 'Hold it there…',
@@ -367,7 +366,7 @@ const TEXT = {
       flybyInside: 'Go around the far side of the moon',
       eightCross: 'Now cross through the middle!',
       eightHalf: 'Halfway: now the other one, turning the other way',
-      found: q => q.secret ? TEXT.en.egg[q.id] : q.id ? TEXT.en.fact[q.id] : q.type ? TEXT.en.type[q.type] : '',
+      found: q => q.secret ? TEXT.en.egg[q.id] : q.id ? TEXT.en.fact[q.id] : '',
       zone: id => TEXT.en.zone[id],
     },
     egg: {
@@ -572,11 +571,10 @@ const TEXT = {
       jades: 'One of the farthest galaxies known',
     },
     zone: { belt: 'Asteroid belt', kuiper: 'Kuiper belt', helio: 'The solar wind ends here', oort: 'Oort cloud:\ncomets sleep here', out: 'You left the solar system', center: 'The center of the Milky Way', edge: 'You left the Milky Way', web: 'The cosmic web:\nevery dot is a galaxy', last: 'The oldest light in the universe.\nBeyond this, nothing can be seen.' },
-    type: { rock: 'Rocky planet', gas: 'Gas giant', star: 'Star', binary: 'Binary star', dwarf: 'White dwarf', hole: 'Black hole', galaxy: 'Galaxy', rogue: 'Rogue planet, with no star' },
     crash: {
       helix: 'You crashed into the star at the center', ring: 'You crashed into the star at the center', dumbbell: 'You crashed into the star at the center', catseye: 'You crashed into the star at the center',
       rock: 'You crashed into a rocky planet', gas: 'You crashed into a gas giant', star: 'You crashed into a star', dwarf: 'You crashed into a white dwarf',
-      rogue: 'You crashed into a rogue planet', moon: 'You crashed into a moon', ast: 'You crashed into an asteroid', comet: 'You crashed into a comet', sat: 'You crashed into a satellite',
+      moon: 'You crashed into a moon', ast: 'You crashed into an asteroid', comet: 'You crashed into a comet', sat: 'You crashed into a satellite',
       earth: 'You crashed into the Earth', luna: 'You crashed into the Moon', ray: 'Radiation destroyed the ship', b612: 'You crashed into asteroid B-612',
       tatoo: 'You crashed into one of the suns of Tatooine', tatooine: 'You crashed into Tatooine', deathstar: 'You crashed into the Death Star',
       sgr: 'Sagittarius A* swallowed you', crab: 'You crashed into the Crab Pulsar', sun: 'You crashed into the Sun', halley: "You crashed into Halley's Comet", ice: 'You crashed into a sleeping comet', chip: 'You crashed into a block of ice',
@@ -586,7 +584,7 @@ const TEXT = {
     over: {
       paused: 'Paused',
       trip: (bodies, orbits) => `${bodies} ${bodies === 1 ? 'system' : 'systems'} visited and ${orbits} ${orbits === 1 ? 'orbit' : 'orbits'}`,
-      farthest: 'light years at most',
+      farthest: 'light years from Earth',
       newRecord: 'New record!',
       record: x => `Record: ${x} light years`,
       fromEarth: unit => `${unit} from Earth`,
