@@ -633,7 +633,14 @@ const SHIPS = {
     const b = 'M0-13.5C3-12.4 3.6-8 3.6-4L3.6 9L-3.6 9L-3.6-4C-3.6-8-3-12.4 0-13.5Z'; fill('#fff8e6', b); within(b, () => { slab(SHADE, 1.6, -14, 4, 24); slab(DARK, -4, -14, 8, 2.2); });
     fill(GLASS, 'M-2.4-7.2Q0-9.6 2.4-7.2L2-5.6L-2-5.6Z'); fill(HOT, 'M-.9 1L.9 1L1.2 10.5L-1.2 10.5Z');
   },
-  roci() { c.scale(.56, .56); rocinante((f, ...p) => { c.fillStyle = f; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.fill(); }); },
+  soyuz() { // módulo orbital redondo, cápsula en forma de campana, módulo de servicio y dos paneles largos
+    const V = '#8f9a7c', W2 = '#6f7a60', P = '#28507f', E = '#7fa6cf';
+    slab(DARK, -5, 6.2, 10, .9); for (const s of [-1, 1]) { const x = s < 0 ? -15.4 : 4.4; slab(P, x, 4.4, 11, 4.6, .4); for (const k of [2.75, 5.5, 8.25]) slab(E, x + k - .2, 4.4, .4, 4.6); slab(E, x, 6.5, 11, .4); }
+    fill(DARK, 'M-1.7 12L-2.6 14.6L2.6 14.6L1.7 12Z'); fill(V, 'M-2.9 2.6L2.9 2.6L2.9 9.6L3.8 12.4L-3.8 12.4L-2.9 9.6Z'); fill(W2, 'M.9 2.6L2.9 2.6L2.9 9.6L3.8 12.4L1.2 12.4L.9 9.6Z'); slab('#e8e4d6', -2.9, 3.4, 5.8, .9); slab(HOT, -3, 9.2, 6, .7);
+    fill('#7b8468', 'M-1.8-3.4L1.8-3.4Q3.4-1 3.3 2.4L-3.3 2.4Q-3.4-1-1.8-3.4Z'); fill('#5f6850', 'M.6-3.4L1.8-3.4Q3.4-1 3.3 2.4L1.1 2.4Q1.2-1 .6-3.4Z'); dot(GLASS, -.9, -.2, .85);
+    slab(DARK, -.35, -14.4, .7, 4); slab('#cfd3cb', -1.3, -11.8, 2.6, 1.8, .4); dot(V, 0, -7, 3.7); within('M0-10.7A3.7 3.7 0 0 1 0-3.3Z', () => fill(W2, 'M.9-11L4-11L4-3L.9-3Z')); slab('#e8e4d6', -3.6, -7.4, 7.2, .8); dot(GLASS, -1.1, -8.8, .75);
+  },
+  roci() { c.scale(.68, .68); rocinante((f, ...p) => { c.fillStyle = f; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.fill(); }); },
   falcon() { // popa con los motores, cabina a un costado, mandíbulas, torreta y antena
     const L = '#d3d5d1', M = '#a0a5a6', N = '#5f666b', rust = '#a5594c';
     fill('#9fdcff', 'M-6.9 7.4Q0 11.4 6.9 7.4L6.1 9.4Q0 13-6.1 9.4Z'); fill(M, 'M6-3.5L9.6-6.6L12.6-6.6L12.6-3.6L8.6 .6Z'); fill(L, 'M9.4-9L10.2-10.8L12-10.8L12.8-9L12.8-4.6L9.4-4.6Z'); fill('#26343f', 'M9.9-9L10.5-10.3L11.7-10.3L12.3-9L12.3-7.8L9.9-7.8Z'); fill(L, FALCON);
