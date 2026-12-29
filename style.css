@@ -30,6 +30,7 @@ h1,h2,#score{font-family:Righteous,"Avenir Next",system-ui,sans-serif;font-weigh
 #over .big{font:400 92px/1 Righteous,system-ui,sans-serif;margin-top:14px}
 .go{margin-top:18px;min-height:52px;padding:0 30px;border:0;border-radius:26px;background:var(--hot);color:#2b0f08;font:700 18px Barlow,system-ui,sans-serif;cursor:pointer}
 #menu .row{margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:calc(100% + 24px);max-width:420px}#menu .go{padding:9px 4px;font-size:17px;line-height:1.2;border-radius:20px}#menu .go small{display:block;font-size:13px;font-weight:500;opacity:.85}
+#bship{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:0;border:0;border-radius:50%;background:none;color:var(--dim);cursor:pointer}#bship span{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font:500 15px Barlow,system-ui,sans-serif}#menu .row{position:relative}
 .alt{background:var(--key);color:var(--ink)}
 .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}.row .go{margin:0;padding:0 24px}
 .st{display:inline-flex;gap:3px;color:#f2c983}.st svg{width:20px;height:20px}.st .no{color:#ffffff2b}

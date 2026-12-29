@@ -52,6 +52,8 @@ const beethoven = () => [[392, 0], [392, .2], [392, .4], [311, .6, .7], [349, 1.
 const sfx = { found: () => { tone(587, 0, .3, 'sine', .1); tone(880, .12, .45, 'sine', .08); }, warn: () => { tone(330); tone(330, .16); }, pass: () => tone(520), tank: () => { tone(620); tone(830, .08); }, lap: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, i * .08, .25)), dead: () => tone(190, 0, .6, 'sawtooth', .2) };
 
 /* ---- Estado ---- */
+let fact = null; // lo que se cuenta de un lugar: si lo tapa un aviso, después vuelve
+function tell(t) { fact = { t, left: 3 + t.length * .055 }; say(t, false, fact.left); }
 function say(t, bad, secs = 1.8) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; msgT = secs; }
 // Consejos: cada uno sale cuando sirve, una vez por viaje, y deja de salir después de tres viajes.
 let seen = {}; try { seen = JSON.parse(load('periapsis.consejos')) || {}; } catch {}
@@ -74,7 +76,7 @@ function show() {
 let trip = null; try { const d = JSON.parse(load('periapsis.viaje')); if (d && Array.isArray(d.visited) && d.angles) trip = d; } catch {}
 function keep() { if (g.open && !(g.dead && g.kept)) { g.kept = !!g.dead; trip = Core.snap(g); save('periapsis.viaje', JSON.stringify(trip)); } }
 addEventListener('pagehide', () => keep());
-function fresh(open) { g = Core[open ? 'newFree' : 'newGame'](Math.random() * 2 ** 31 | 0, open ? trip : undefined); g.mark = open ? 0 : best; cam.x = open ? g.s.x : 0; cam.y = open ? g.s.y : 0; bits = []; eggs = []; waves = []; acc = 0; clearInput(); }
+function fresh(open) { g = Core[open ? 'newFree' : 'newGame'](Math.random() * 2 ** 31 | 0, open ? trip : undefined); g.mark = open ? 0 : best; cam.x = open ? g.s.x : 0; cam.y = open ? g.s.y : 0; bits = []; eggs = []; waves = []; fact = null; acc = 0; clearInput(); }
 function start() { audio(); if (g.m || mode !== 'menu') fresh(); mode = 'play'; show(); say(txt.msg.launch, false, 4); }
 function roam() { audio(); const on = !!trip; fresh(true); mode = 'play'; show(); say(on && g.last ? txt.msg.back : txt.msg.roam, false, 4); } // Explorar: sigue el viaje guardado, si hay
 let sure = -1e9; // volver a la Tierra pide un segundo toque
@@ -108,7 +110,7 @@ function finish() { // qué botones van en la pantalla final
   $('bagain').className = w && !$('bnext').hidden ? 'go alt' : 'go'; $('bout').textContent = m ? txt.menu.missions : txt.menu.home;
   setTimeout(() => { if (mode === 'over') show(); }, 650);
 }
-function pause() { if (mode === 'play') { mode = 'pause'; keep(); sure = -1e9; $('bretry').textContent = g.open ? txt.button.toEarth : txt.button.restart; $('clock').textContent = g.open ? txt.over.visited(Core.count(g), Core.TOTAL) + '\n' + clocks() : ''; $('bquit').textContent = g.m ? txt.menu.missions : txt.menu.home; clearInput(); show(); } }
+function pause() { if (mode === 'play') { mode = 'pause'; keep(); sure = -1e9; $('bretry').textContent = g.open ? txt.button.toEarth : txt.button.restart; $('clock').textContent = g.open ? clocks() : ''; $('bquit').textContent = g.m ? txt.menu.missions : txt.menu.home; clearInput(); show(); } }
 function resume() { if (mode === 'pause') { audio(); mode = 'play'; last = 0; show(); } }
 function clearInput() {  for (const k in inp) inp[k] = 0; document.querySelectorAll('#keys button').forEach(b => b.classList.remove('on')); }
 function speed() {
@@ -141,7 +143,7 @@ function die() {
   $('fin').innerHTML = `${num(far, 1)} <small>${txt.over.farthest}</small>`;
   $('sum').innerHTML = txt.over.trip(g.passed, g.laps) + '\n' + (rec ? `<b>${txt.over.newRecord}</b>` : txt.over.record(num(best, 1)));
   if (g.m) $('sum').textContent = txt.mission[g.m.id].goal + '.';
-  if (g.open) { const [n, u] = away(g.top); $('fin').innerHTML = `${n} <small>${txt.over.fromEarth(u.replace('\n', ' '))}</small>`; keep(); const at = g.last && Core.MAP.PLACES.find(p => p.id === g.last); $('sum').textContent = txt.over.visited(Core.count(g), Core.TOTAL) + '\n' + clocks() + '\n' + txt.over.backTo(!at ? txt.place.earth : at.secret ? txt.over.unknown : txt.place[at.pair ? at.pair.name : at.id]); }
+  if (g.open) { const [n, u] = away(g.top); $('fin').innerHTML = `${n} <small>${txt.over.fromEarth(u.replace('\n', ' '))}</small>`; keep(); const at = g.last && Core.MAP.PLACES.find(p => p.id === g.last); $('sum').textContent = clocks() + '\n' + txt.over.backTo(!at ? txt.place.earth : at.secret ? txt.over.unknown : txt.place[at.pair ? at.pair.name : at.id]); }
   finish(); $('msg').textContent = '';
 }
 
@@ -366,7 +368,7 @@ function hatch(dt) {
   const far = g.open ? Core.real(g.top) : Core.dist(g);
   if (far >= GUIDE && !g.guide) { g.guide = true; surprise('guide', 42); say(txt.egg.guide, false, 4); }
   if (far >= (g.open ? 170 : VOYAGER) && !g.voyager) { g.voyager = true; surprise('voyager', 38); say(txt.egg.voyager, false, 4); beethoven(); }
-  g.visits ??= VISITS.filter(v => Math.random() < v[1]).map(v => ({ kind: v[0], t: 20 + Math.random() * 100 }));
+  g.visits ??= VISITS.filter(v => v[0] !== craft && Math.random() < v[1]).map(v => ({ kind: v[0], t: 20 + Math.random() * 100 }));
   const n = eggs.length || msgT > 0 ? -1 : g.visits.findIndex(v => g.s.t > v.t);
   if (n >= 0) visit(g.visits.splice(n, 1)[0].kind);
   for (const e of eggs) if (e.kind === 'roci') { // a mitad de camino da media vuelta y frena con el motor, como en The Expanse
@@ -392,19 +394,12 @@ function egg(e) {
     for (const s of [-10, .8]) { box(s, -11.5, 9.2, 30.5, '#1b3d7a'); box(s + 1.2, -10.3, 6.8, 6.6, '#fff3c4'); for (const y of [-2, 5.3, 12.6]) box(s + 1.2, y, 6.8, 5.6, '#2b5aa8'); box(s + 3.2, -10.3, .6, 6.6, '#1b3d7a'); box(s + 5.4, -10.3, .6, 6.6, '#1b3d7a'); box(s + 1.2, -7.3, 6.8, .6, '#1b3d7a'); }
     box(-8.6, -1.6, 6.4, 4.8, '#f2f7ff'); box(1.6, 3.4, .9, 3, '#e6d9a8');
   } else if (e.kind === 'falcon') { // el Halcón Milenario, visto desde arriba; adelante es hacia arriba
-    c.rotate(Math.atan2(e.ox, e.oy)); c.scale(1.15, 1.15); const poly = (f, ...p) => { c.fillStyle = f; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.fill(); }, L = '#cfd2d0', M = '#a3a8a8', N = '#6d7376';
-    const f = c.createLinearGradient(0, 12, 0, 34); f.addColorStop(0, 'rgba(150,215,255,.9)'); f.addColorStop(1, 'rgba(110,180,255,0)'); poly(f, -12, 12, 12, 12, 8, 34, -8, 34); // motores
-    poly(M, -8.5, -8, -7.5, -25, -3.5, -26, -2, -8); poly(M, 8.5, -8, 7.5, -25, 3.5, -26, 2, -8); poly(L, -7.6, -9, -6.8, -24, -4.6, -24.6, -3.4, -9); poly(L, 7.6, -9, 6.8, -24, 4.6, -24.6, 3.4, -9); // mandíbulas
-    poly(M, 8, -3, 18, -11, 20, -7.5, 11, 3); poly(L, 16.2, -15.5, 20.8, -15.5, 21.6, -8, 15.6, -8); poly('#26343f', 16.8, -15, 20.2, -15, 20.4, -12.6, 16.6, -12.6); // cabina, a un costado
-    c.fillStyle = M; circ(0, 0, 15); c.fill(); c.fillStyle = L; circ(0, -.4, 13.6); c.fill(); c.strokeStyle = M; c.lineWidth = .8; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + .2; c.beginPath(); c.moveTo(Math.cos(a) * 5, Math.sin(a) * 5); c.lineTo(Math.cos(a) * 13, Math.sin(a) * 13); c.stroke(); }
-    poly(M, -17, -2.6, -13, -3.4, -13, 3.4, -17, 2.6); poly('#e2f4ff', -11, 9.4, 11, 9.4, 9.6, 11.6, -9.6, 11.6); poly('#a5594c', -9, -7, -6, -9, -4.6, -6.6, -7.6, -4.6); poly('#a5594c', 6, 5, 9, 3.4, 9.6, 5.6, 7, 7.4);
-    c.fillStyle = N; circ(0, 0, 4.4); c.fill(); c.fillStyle = L; circ(0, 0, 2.6); c.fill(); for (const x of [-4.6, 0, 4.6]) { c.fillStyle = N; circ(x, 6.8, 1.4); c.fill(); } c.fillStyle = '#eef0ee'; circ(-6.8, 1.4, 2.7); c.fill(); c.fillStyle = M; circ(-6.8, 1.4, 1); c.fill(); // torreta y antena
+    c.rotate(Math.atan2(e.ox, e.oy)); c.scale(1.9, 1.9); const f = c.createLinearGradient(0, 9, 0, 21); f.addColorStop(0, 'rgba(150,215,255,.9)'); f.addColorStop(1, 'rgba(110,180,255,0)');
+    c.fillStyle = f; c.fill(path('M-6.5 8L6.5 8L4.5 21L-4.5 21Z')); SHIPS.falcon(); // motores
   } else if (e.kind === 'roci') { // la Rocinante: casco angosto, franja naranja y el chorro del motor Epstein
     c.rotate(Math.atan2(e.ox, e.oy) + (e.turn || 0)); c.scale(1.2, 1.2); const poly = (f, ...p) => { c.fillStyle = f; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.fill(); };
     if (e.burn) { const l = 62 + 5 * Math.sin(e.t * 40), f = c.createLinearGradient(0, 19, 0, 19 + l); f.addColorStop(0, 'rgba(255,255,255,1)'); f.addColorStop(.2, 'rgba(170,220,255,.8)'); f.addColorStop(1, 'rgba(90,160,255,0)'); poly(f, -2.6, 19, 2.6, 19, 5, 19 + l, -5, 19 + l); }
-    poly('#4a5058', -3.4, 14, 3.4, 14, 4.6, 20, -4.6, 20); poly('#7d858d', -2.6, -24, 2.6, -24, 5.4, -12, 6.6, 4, 6.6, 15, -6.6, 15, -6.6, 4, -5.4, -12); poly('#aeb5ba', -2.6, -24, .6, -24, 1.4, 15, -6.6, 15, -6.6, 4, -5.4, -12);
-    poly('#5c646c', 6.4, 0, 9.4, 3, 9.4, 12, 6.4, 14); poly('#5c646c', -6.4, 0, -9.4, 3, -9.4, 12, -6.4, 14); poly('#d8703a', -5.7, -8.5, 5.7, -8.5, 6, -4.8, -6, -4.8); poly('#d8703a', -6.6, 9.6, 6.6, 9.6, 6.6, 11, -6.6, 11);
-    poly('#2b3540', -1.8, -20, 1.8, -20, 2.4, -16.6, -2.4, -16.6); for (const y of [-13, 0, 5]) poly('#5c646c', -2.4, y, 2.4, y, 2.4, y + 2, -2.4, y + 2); c.fillStyle = '#3c444c'; for (const x of [-4.4, 4.4]) { circ(x, -1.6, 1.3); c.fill(); }
+    rocinante(poly);
   } else { // Voyager: antena, instrumentos y el disco de oro
     c.rotate(-.5 + e.t * .05); c.strokeStyle = '#c9b896'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(0, 4); c.lineTo(-34, 14); c.moveTo(0, 4); c.lineTo(26, 16); c.moveTo(4, 4); c.lineTo(14, 26); c.stroke();
     c.fillStyle = '#8fa3ad'; c.fillRect(-38, 11, 8, 6); c.fillStyle = '#7a6558'; c.fillRect(22, 12, 11, 7);
@@ -597,13 +592,65 @@ function body(b, now) {
   if (b.ring) ring(true);
   if (b.is === 'b612') rose(x, y, R);
 }
+// Naves para elegir tocándolas en el inicio. Apuntan hacia arriba y miden unas 12 unidades para cada lado; el choque usa siempre el mismo tamaño.
+const DARK = '#4a4650', SHADE = '#c9b896', GLASS = '#2f7f86', SHINE = '#a9dcd8', RED = '#c94f36', paths = {};
+const path = s => paths[s] ||= new Path2D(s), fill = (col, s) => { c.fillStyle = col; c.fill(path(s)); }, dot = (col, x, y, r) => { c.fillStyle = col; circ(x, y, r); c.fill(); };
+const slab = (col, x, y, w, h, r = 0) => { c.fillStyle = col; c.beginPath(); c.roundRect && r ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); c.fill(); };
+const within = (s, f) => { c.save(); c.clip(path(s)); f(); c.restore(); };
+const rocinante = poly => {
+  poly('#4a5058', -3.4, 14, 3.4, 14, 4.6, 20, -4.6, 20); poly('#7d858d', -2.6, -24, 2.6, -24, 5.4, -12, 6.6, 4, 6.6, 15, -6.6, 15, -6.6, 4, -5.4, -12); poly('#aeb5ba', -2.6, -24, .6, -24, 1.4, 15, -6.6, 15, -6.6, 4, -5.4, -12);
+  poly('#5c646c', 6.4, 0, 9.4, 3, 9.4, 12, 6.4, 14); poly('#5c646c', -6.4, 0, -9.4, 3, -9.4, 12, -6.4, 14); poly('#d8703a', -5.7, -8.5, 5.7, -8.5, 6, -4.8, -6, -4.8); poly('#d8703a', -6.6, 9.6, 6.6, 9.6, 6.6, 11, -6.6, 11);
+  poly('#2b3540', -1.8, -20, 1.8, -20, 2.4, -16.6, -2.4, -16.6); for (const y of [-13, 0, 5]) poly('#5c646c', -2.4, y, 2.4, y, 2.4, y + 2, -2.4, y + 2); c.fillStyle = '#3c444c'; for (const x of [-4.4, 4.4]) { circ(x, -1.6, 1.3); c.fill(); }
+};
+const FALCON = 'M-8.4-1.2L-5.2-12.4Q-4.8-13.6-3.8-13.6L-2.2-13.6L-1.6-12.4L-1.6-6.8L1.6-6.8L1.6-12.4L2.2-13.6L3.8-13.6Q4.8-13.6 5.2-12.4L8.4-1.2A9 9 0 0 1 6.4 8.4Q0 12.2-6.4 8.4A9 9 0 0 1-8.4-1.2Z';
+const SHIPS = {
+  simple() {
+    fill(HOT, 'M-3 1L-8 9L-3 7ZM3 1L8 9L3 7Z'); fill(INK, 'M0-12C6-6 5 3 3.5 8L-3.5 8C-5 3-6-6 0-12Z');
+    fill(SHADE, 'M0-12C6-6 5 3 3.5 8L1 8C3 1 3-6 0-12Z'); dot(GLASS, 0, -3, 2.3);
+  },
+  classic() {
+    const b = 'M0-13C6.5-7.5 6.5 1 4 8L-4 8C-6.5 1-6.5-7.5 0-13Z'; fill(DARK, 'M-2.6 7.5L2.6 7.5L3.4 10.5L-3.4 10.5Z');
+    fill(HOT, 'M-4.5 0C-8.5 2.5-9.5 6.5-8.8 11C-7.5 8.8-5.5 7.8-3.2 7.8Z'); fill(RED, 'M4.5 0C8.5 2.5 9.5 6.5 8.8 11C7.5 8.8 5.5 7.8 3.2 7.8Z'); fill(INK, b);
+    within(b, () => { slab(HOT, -8, -14, 16, 5.6); slab(HOT, -8, 4, 16, 1.8); fill('rgba(70,35,30,.24)', 'M0-13C3.4-6 3.6 1 1.4 8L9 8L9-13Z'); });
+    dot(SHADE, 0, -3, 3.3); dot(GLASS, 0, -3, 2.5); dot(SHINE, -.8, -3.8, .8);
+  },
+  checkered() {
+    const b = 'M0-14C5.2-8 6 0 2.6 8L-2.6 8C-6 0-5.2-8 0-14Z'; fill(HOT, 'M-3.6 1C-8 3-9.5 7-9 12L-7.6 12C-7 9-5 7.6-2.4 7.4Z'); fill(RED, 'M3.6 1C8 3 9.5 7 9 12L7.6 12C7 9 5 7.6 2.4 7.4Z'); fill(HOT, b);
+    within(b, () => { for (let i = 0; i < 3; i++) slab(INK, i % 2 ? 0 : -6, -7.5 + i * 4, 6, 4); fill('rgba(70,20,20,.22)', 'M0-14C3-7 3.4 0 1 8L9 8L9-14Z'); }); slab(RED, -.8, 3, 1.6, 9.4, .8);
+  },
+  capsule() {
+    fill(DARK, 'M-2.4 8L2.4 8L4 12L-4 12Z'); slab('#aeb9bd', -5, 0, 10, 8.4, 1); slab('#7f8d94', 1.6, 0, 3.4, 8.4, 1); slab(HOT, -5, 3.4, 10, 1.5); slab(DARK, -6.6, 1.6, 1.8, 3.6, .6); slab(DARK, 4.8, 1.6, 1.8, 3.6, .6);
+    fill(INK, 'M-1.8-10.5Q0-12 1.8-10.5L6.2-.6Q6.4 .8 5 .8L-5 .8Q-6.4 .8-6.2-.6Z'); fill(SHADE, 'M.6-11.2Q1.4-11 1.8-10.5L6.2-.6Q6.4 .8 5 .8L2.2 .8Z'); fill(GLASS, 'M-2.4-6.4L-.5-6.4L-.5-3L-3.6-3ZM2.4-6.4L.5-6.4L.5-3L3.6-3Z');
+  },
+  tanks() {
+    slab(DARK, -7, -1.5, 14, 2.4); slab(DARK, -7, 5, 14, 2); for (const s of [-1, 1]) { slab(GAS, s * 6.2 - 2.5, -4.5, 5, 13.5, 2.5); slab('#5fb39e', s * 6.2 + .5, -4.5, 2, 13.5, 1); slab(DARK, s * 6.2 - 1, 8.6, 2, 2.2); }
+    const b = 'M0-13C4.6-9 4.8-5 4.4 7Q4.2 9 2.4 9L-2.4 9Q-4.2 9-4.4 7C-4.8-5-4.6-9 0-13Z'; fill(INK, b); within(b, () => { slab(SHADE, 1.6, -14, 5, 26); slab(HOT, -6, 4, 12, 2); });
+    fill(GLASS, 'M0-10C2.6-8 3-5.5 2.6-3L-2.6-3C-3-5.5-2.6-8 0-10Z'); dot(SHINE, -.9, -6.6, .8);
+  },
+  shuttle() {
+    fill(DARK, 'M-3 8L3 8L2.6 11L-2.6 11Z'); fill(INK, 'M-2.5-5C-4 1-9 4-10 8.4L-9 9.6L-2 8.4Z'); fill(SHADE, 'M2.5-5C4 1 9 4 10 8.4L9 9.6L2 8.4Z'); fill(DARK, 'M-10 8.4L-9 9.6L-2 8.6L-2 7ZM10 8.4L9 9.6L2 8.6L2 7Z');
+    const b = 'M0-13.5C3-12.4 3.6-8 3.6-4L3.6 9L-3.6 9L-3.6-4C-3.6-8-3-12.4 0-13.5Z'; fill('#fff8e6', b); within(b, () => { slab(SHADE, 1.6, -14, 4, 24); slab(DARK, -4, -14, 8, 2.2); });
+    fill(GLASS, 'M-2.4-7.2Q0-9.6 2.4-7.2L2-5.6L-2-5.6Z'); fill(HOT, 'M-.9 1L.9 1L1.2 10.5L-1.2 10.5Z');
+  },
+  roci() { c.scale(.56, .56); rocinante((f, ...p) => { c.fillStyle = f; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.fill(); }); },
+  falcon() { // popa con los motores, cabina a un costado, mandíbulas, torreta y antena
+    const L = '#d3d5d1', M = '#a0a5a6', N = '#5f666b', rust = '#a5594c';
+    fill('#9fdcff', 'M-6.9 7.4Q0 11.4 6.9 7.4L6.1 9.4Q0 13-6.1 9.4Z'); fill(M, 'M6-3.5L9.6-6.6L12.6-6.6L12.6-3.6L8.6 .6Z'); fill(L, 'M9.4-9L10.2-10.8L12-10.8L12.8-9L12.8-4.6L9.4-4.6Z'); fill('#26343f', 'M9.9-9L10.5-10.3L11.7-10.3L12.3-9L12.3-7.8L9.9-7.8Z'); fill(L, FALCON);
+    within(FALCON, () => {
+      fill('rgba(40,45,55,.2)', 'M1.6-14L10-14L12 12L0 12C5 8 6 0 1.6-6.8Z'); slab(M, -10, .9, 20, 2.2); c.strokeStyle = M; c.lineWidth = .45; c.stroke(path('M-3.4 5L-6 9M3.4 5L6 9M-3.6-.6L-7-3M3.6-.6L7-3M0 5L0 10M-3.4-12.6L-3.4-5M3.4-12.6L3.4-5'));
+      fill(rust, 'M-6.9-3.6L-5.4-3.2L-4.9-5.6L-6.2-6.1Z'); fill(rust, 'M4.4 4.2L7 5.2L6 7L3.6 5.8Z');
+    });
+    for (const x of [-3.6, 0, 3.6]) dot(N, x, 6.9 - Math.abs(x) * .12, .95);
+    dot(N, 0, 2, 2.6); dot(L, 0, 2, 1.5); dot(M, -4.4, -2.6, 2.3); dot('#f4f5f2', -4.6, -2.8, 1.9); dot(M, -4.6, -2.8, .6);
+  },
+};
+let craft = load('periapsis.nave'), pop = 0; // pop: al cambiarla crece un momento, para verla bien
+$('hint').hidden = !!SHIPS[craft]; if (!SHIPS[craft]) craft = 'simple';
+function swap() { audio(); const k = Object.keys(SHIPS); craft = k[(k.indexOf(craft) + 1) % k.length]; save('periapsis.nave', craft); pop = 1; tone(660, 0, .1, 'triangle', .07); $('hint').hidden = true; }
+$('bship').onclick = swap;
 function ship() {
-  const x = X(g.s.x), y = Y(g.s.y);
-  c.save(); c.translate(x, y); c.rotate(Math.atan2(g.hx, g.hy)); c.scale(z * 1.15, z * 1.15);
-  c.fillStyle = HOT; c.beginPath(); c.moveTo(-3, 1); c.lineTo(-8, 9); c.lineTo(-3, 7); c.moveTo(3, 1); c.lineTo(8, 9); c.lineTo(3, 7); c.fill();
-  c.fillStyle = INK; c.beginPath(); c.moveTo(0, -12); c.bezierCurveTo(6, -6, 5, 3, 3.5, 8); c.lineTo(-3.5, 8); c.bezierCurveTo(-5, 3, -6, -6, 0, -12); c.fill();
-  c.fillStyle = '#c9b896'; c.beginPath(); c.moveTo(0, -12); c.bezierCurveTo(6, -6, 5, 3, 3.5, 8); c.lineTo(1, 8); c.bezierCurveTo(3, 1, 3, -6, 0, -12); c.fill();
-  c.fillStyle = '#2f7f86'; circ(0, -3, 2.3); c.fill(); c.restore();
+  const q = z * 1.15 * (1 + 1.6 * Math.min(1, pop * 1.6));
+  c.save(); c.translate(X(g.s.x), Y(g.s.y)); c.rotate(Math.atan2(g.hx, g.hy)); c.scale(q, q); SHIPS[craft](); c.restore();
 }
 function puff(ux, uy, f) { // el gas sale para el lado contrario al empuje; f = intensidad
   if (Math.random() > .25 + f) return;
@@ -732,7 +779,7 @@ function frame(ms) {
       if (k === 'lap' && isTwin(g.dom)) { waves.push({ x: g.dom.x, y: g.dom.y, t: 0 }); chirp(); say(txt.egg.binary, false, 3.5); }
       else if (k === 'lap' && g.dom.bodies[0].rs) { sfx.lap(); say(txt.egg.hole, false, 4.5); }
       else if (data === 'last') { sfx.lap(); for (let i = 0; i < 2; i++) waves.push({ x: g.s.x, y: g.s.y, t: -i * .8 }); say(txt.zone.last, false, 7); }
-      else { sfx[k](); const e = txt.event[key], t = data ? e(data) : e; if (t) say(t, false, k === 'found' ? 3 : 1.8); if (g.open && key === 'found' && k === 'found') keep(); }
+      else { sfx[k]?.(); const e = txt.event[key], t = data ? e(data) : e; if (t && key === 'found' && data.id) tell(t); else if (t && !(fact && key === 'quarter')) say(t, false, k === 'found' ? 3 : 1.8); if (g.open && key === 'found' && k === 'found') keep(); }
     }
     if (mode === 'play' && g.mark && !g.beat && g.top >= markR()) {
       g.beat = true; sfx.lap(); say(txt.msg.newRecord, false, 2.5);
@@ -744,17 +791,20 @@ function frame(ms) {
       const p = [g.hx, g.hy];
       if (g.jf) { const q = Math.sign(g.jf); puff(-p[0] * q, -p[1] * q, Math.abs(g.jf)); }
       if (g.jl) { const q = Math.sign(g.jl); puff(p[1] * q, -p[0] * q, Math.abs(g.jl)); }
-      const tip = Core.tip(g);
+      const tip = Core.tip(g); if (fact && (fact.left -= dt) <= 0) fact = null;
       if (g.lost) say(txt.msg.tooFar(Math.ceil(Core.LOST - g.lost)), true, .2);
       else if (tip === 'l' || tip === 'r') say(txt.msg.steer(tip === 'l' ? '◀' : '▶'), true, .3);
+      else if (!g.m && g.rocks.some(b => b.is === 'b612' && Math.hypot(b.x - g.s.x, b.y - g.s.y) < 230)) say(txt.egg.b612, false, 2.5); // mientras está cerca; los avisos de choque van primero
       else if (tip === 'brake' && g.gas > 0) say(txt.msg.brakeNow, false, .3);
       else if (tip === 'wait' && msgT < .3) say(txt.msg.inOrbit, false, .3);
       else if (g.gas <= 0 && (inp.l || inp.r || inp.f || inp.b)) say(g.m ? txt.msg.gas.empty : g.open ? txt.msg.gas.emptyRoam : txt.msg.gas.emptyTrip, true, .6);
       else if (g.hold > .1) say(txt.msg.hold, false, .2);
+      else if (fact && msgT <= 0) say(fact.t, false, fact.left);
       else if (!tip && msgT <= 0) teach();
       if (g.dead) die(); else if (g.won) win();
     }
   }
+  pop = Math.max(0, pop - dt * .8); if (mode === 'menu') $('bship').style.width = $('bship').style.height = 230 * z + 'px'; // en el inicio se puede tocar toda la órbita: la nave es chica y se mueve
   if (hiss) hiss.gain.setTargetAtTime(mode === 'play' && !mute && (g.jf || g.jl) ? .02 + .08 * Math.max(Math.abs(g.jf), Math.abs(g.jl)) : 0, au.currentTime, .03);
   if (mode !== 'pause') { for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.l -= dt; } bits = bits.filter(b => b.l > 0); }
   if (msgT > 0 && mode !== 'pause' && (msgT -= dt) <= 0) $('msg').textContent = '';

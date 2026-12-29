@@ -383,7 +383,7 @@ const Core = (() => {
         const a = g.angles[p.id] ??= settle(g, p, n); if (Math.hypot(p.r * Math.cos(a) - s.x, p.r * Math.sin(a) - s.y) < DROP) g.spots.set(p.id, q = build(g, p, n));
       }
       if (!q || far(q) >= REACH) return; near.push(q);
-      if (!q.seen && far(q) < Math.max(q.soft === 'void' ? -q.R + 500 : q.gm ? Math.sqrt(q.gm / JET) + 110 : 0, q.R + 90)) { q.seen = true; g.last = p.id; const fresh = !g.visited.has(p.id); g.visited.add(p.id); if (fresh) { g.tries = 0; g.ev.push(['found', 'found', { ...q, n: count(g), total: TOTAL }]); } }
+      if (!q.seen && far(q) < Math.max(q.soft === 'void' ? -q.R + 500 : q.gm ? Math.sqrt(q.gm / JET) + 110 : 0, q.R + 90)) { q.seen = true; const back = g.last === p.id; g.last = p.id; const fresh = !g.visited.has(p.id); g.visited.add(p.id); if (fresh) { g.tries = 0; g.ev.push(['found', 'found', q]); } else if (!back) g.ev.push(['found', '', q]); }
     });
     const i = Math.round(s.x / CELL), j = Math.round(s.y / CELL), all = [];
     if (R0 > MAP.OORT[0] - REACH && R0 < MAP.OORT[1] + REACH) for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const q = cell(g, i + a, j + b); if (q && far(q) < REACH) all.push(q); }
@@ -427,8 +427,8 @@ const Core = (() => {
     for (const q of g.systems) { const a = q.gm / ((q.x - s.x) ** 2 + (q.y - s.y) ** 2); if (a > best) { best = a; d = q; } }
     const dx = s.x - d.x, dy = s.y - d.y, ang = Math.atan2(dy, dx);
     if (g.ang === null) g.ang = ang; // recién ubicada: un viaje guardado o la vuelta después de un choque
-    if (d !== g.dom) { if (g.dom) g.dom.turn = 0; g.dom = d; d.turn = 0; }
-    else { let q = ang - g.ang; if (q > Math.PI) q -= 2 * Math.PI; if (q < -Math.PI) q += 2 * Math.PI; d.turn += q; }
+    if (d !== g.dom) { if (g.dom) g.dom.turn = 0; g.dom = d; d.turn = d.near = 0; }
+    else { let q = ang - g.ang; if (q > Math.PI) q -= 2 * Math.PI; if (q < -Math.PI) q += 2 * Math.PI; d.turn += q; if (Math.hypot(dx, dy) < reach(d)) d.near = (d.near || 0) + q; }
     g.ang = ang;
     if (g.m) {
       const sense = Math.sign(dx * s.vy - dy * s.vx); if (sense !== g.sense) { d.turn = 0; g.sense = sense; }
@@ -439,11 +439,11 @@ const Core = (() => {
       return;
     }
     // Cada cuarto de vuelta a un astro nuevo ya devuelve algo de gas; la vuelta entera llena el tanque.
-    // Pasar de largo también cuenta: es impulsarse con la gravedad del astro.
-    const quarter = Math.floor(Math.abs(d.turn) / (Math.PI / 2));
+    // Pasar de largo también cuenta: es impulsarse con la gravedad del astro. Pero solo suma lo que se gira adentro del círculo.
+    const quarter = Math.floor(Math.abs(d.near || 0) / (Math.PI / 2));
     if (d.i && !d.laps && quarter > d.quarters && quarter < 4) { d.quarters = quarter; if (g.gas < 1) { g.gas = Math.min(1, g.gas + (g.open ? .1 : .05)); g.ev.push(['quarter', 'pass']); } }
     if (Math.abs(d.turn) >= 2 * Math.PI) {
-      d.turn = 0; d.laps++;
+      d.turn = d.near = 0; d.laps++;
       if (d.i === 0) g.gas = 1;
       else if (d.laps === 1) { g.gas = 1; g.laps++; g.ev.push(['lap', 'lap']); }
       else { g.gas = Math.min(1, g.gas + .3); g.ev.push(['lapAgain', 'tank']); }
@@ -459,6 +459,9 @@ const Core = (() => {
     around(g); cross(g);
     fog(g);
   }
+  // Radio del círculo que se dibuja: ahí la gravedad iguala a un chorro. Los astros muy livianos no lo tienen: vale pasar rozándolos.
+  // En las estrellas dobles hay que orbitar por afuera de los dos círculos.
+  const reach = d => Math.max(Math.sqrt(d.gm / JET), d.R + (d.bodies[0]?.o ? 75 : 25));
   function fog(g) { if (!g.fog && g.clouds.some(q => Math.hypot(q.x - g.s.x, q.y - g.s.y) < q.R)) { g.fog = true; g.ev.push(['nebula', 'pass']); } }
   // Futuro sin tocar nada: la misma física, con paso más grueso.
   function predict(g, secs, dt = 1 / 90) {

@@ -14,7 +14,7 @@ for (const l in all) for (const [k, v] of all[l]) if (v === '' && Object.values(
 
 const has = (k, where) => { for (const l in all) if (!all[l].has(k)) bad.push(`${where} usa "${k}", que no está en ${l}`); };
 for (const [, k] of read('index.html').matchAll(/data-(?:t|aria)="([^"]+)"/g)) has(k, 'index.html');
-for (const [, k] of read('game.js').matchAll(/\btxt\.([a-zA-Z]+(?:\.[a-zA-Z]+)*)(?![\w.]*\[)/g)) has(k, 'game.js');
+for (const [, k] of read('game.js').matchAll(/\btxt\.([a-zA-Z]\w*(?:\.[a-zA-Z]\w*)*)(?![\w.]*\[)/g)) has(k, 'game.js');
 for (const [, k] of read('physics.js').matchAll(/ev\.push\(\['(\w+)'/g)) has('event.' + k, 'physics.js');
 for (const m of Core.MISSIONS) for (const k of ['name', 'goal', 'hint']) has(`mission.${m.id}.${k}`, 'physics.js');
 for (const [, list] of read('game.js').matchAll(/const VISITS = (.*);/g)) for (const [, k] of list.matchAll(/'(\w+)'/g)) has('egg.' + k, 'game.js');
