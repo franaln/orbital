@@ -629,6 +629,8 @@ const FALCON = 'M-8.4-1.2L-5.2-12.4Q-4.8-13.6-3.8-13.6L-2.2-13.6L-1.6-12.4L-1.6-
 const TK = { L: '#dfe3e6', M: '#b3bbc2', N: '#7c868f', R: '#e8553d', B: '#7fd0ff' };
 const oval = (f, x, y, a, b) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, a, b, 0, 0, 7); c.fill(); };
 const ring = (f, x, y, a, b, w = .45) => { c.strokeStyle = f; c.lineWidth = w; c.beginPath(); c.ellipse(x, y, a, b, 0, 0, 7); c.stroke(); };
+const both = f => { for (const s of [1, -1]) { c.save(); c.scale(s, 1); f(); c.restore(); } }; // una mitad y su espejo
+const XW = { L: '#e4e2da', M: '#b4b5b1', N: '#7d8286', D: '#474c52', R: '#c8463a' };
 
 const SHIPS = {
   simple() {
@@ -685,6 +687,15 @@ const SHIPS = {
     dot(TK.L, 0, -6, 7.9); dot('#cfd6db', 0, -6, 6); ring(TK.N, 0, -6, 6, 6, .35); c.strokeStyle = TK.M; c.lineWidth = .35; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + .39; c.beginPath(); c.moveTo(Math.cos(a) * 3, -6 + Math.sin(a) * 3); c.lineTo(Math.cos(a) * 7.7, -6 + Math.sin(a) * 7.7); c.stroke(); }
     dot(TK.M, 0, -6, 2.9); dot('#fff', 0, -6, 1.4); dot(TK.B, 0, .3, .8); dot(TK.R, -7, -6, .5); dot(GAS, 7, -6, .5);
   },
+  xwing() { // vista de arriba con las alas abiertas: asoman las cuatro, en abanico
+    both(() => { fill(XW.N, 'M2 5L12.6 9.6L12 12.4L2 9.8Z'); fill('#8f3a33', 'M8.2 7.7L9.9 8.4L9.5 11.7L7.8 11.3Z'); slab(XW.D, 11.9, 1.4, .8, 11.4);
+      fill(XW.L, 'M2 .6L13.6-.6L13.6 3L2 7Z'); fill('rgba(40,45,55,.16)', 'M2 5L13.6 1.8L13.6 3L2 7Z'); fill(XW.R, 'M8.8-.1L10.6-.3L10.6 4L8.8 4.6Z');
+      slab(XW.N, 13.2, -9.6, .8, 13.6); slab(XW.M, 12.8, -1.4, 1.6, 5, .4); slab(XW.D, 13.3, -11, .6, 1.8);
+      slab(XW.M, 2.5, .2, 3.3, 9.4, 1); slab(XW.N, 4.6, .2, 1.2, 9.4, .6); slab(XW.D, 3, -.3, 2.3, 1.6, .7); slab(XW.D, 2.9, 9.4, 2.5, 2.4, .4); slab('#ff9d8a', 3.4, 11.3, 1.5, .8); });
+    const b = 'M-.8-15.4Q0-16.2 .8-15.4L1.5-8L2.6 0L2.6 9.6L-2.6 9.6L-2.6 0L-1.5-8Z'; fill(XW.L, b);
+    within(b, () => { fill('rgba(40,45,55,.2)', 'M.5-17L4-17L4 11L1.1 11Z'); slab(XW.N, -3, -13.6, 6, .7); slab(XW.R, -2, -9, .75, 6.4); slab(XW.R, 1.25, -9, .75, 6.4); });
+    fill('#27333d', 'M-1.1-4.4L1.1-4.4L1.7 .8L-1.7 .8Z'); fill(SHINE, 'M-.8-3.8L-.1-3.8L-.1-2L-1-2Z'); slab(XW.L, -.15, -4.4, .3, 5.2); dot(XW.D, 0, 3, 1.35); dot('#f1f1ee', 0, 3, 1); dot('#4f8fd0', 0, 3, .5); slab(XW.N, -1.4, 5.6, 2.8, 2.6, .3);
+  },
 };
 let craft = load('periapsis.nave'), pop = 0; // pop: al cambiarla crece un momento, para verla bien
 if (!SHIPS[craft]) craft = 'simple'; // el cartel de tocar la nave sale cada vez que se abre el juego, hasta tocarla
@@ -693,21 +704,23 @@ $('bship').onclick = swap;
 
 // Naves que en vez de gas largan un haz de luz. Las que no están acá largan gas.
 const BEAM_LONG = 1.5, BEAM_WIDE = 1.6; // tamaño de los haces: largo y ancho
-// Color, y desde dónde sale el haz: distancia del centro de la nave a la cola, la nariz y los costados (no cambia el tamaño; si es de más, queda despegado).
+// Color, y desde dónde sale el haz: distancia del centro de la nave a la cola, la nariz y los costados (no cambia el tamaño; si es de más, queda despegado). El quinto número es para las que tienen dos motores: cuánto se separa cada uno del centro.
 const BEAMS = {
   roci:   ['90,185,255', 13, 16, 5],
   falcon: ['110,215,255', 10, 13, 9],
-  stk:    ['143,224,200', 12, 13, 7]
+  stk:    ['143,224,200', 12, 13, 7],
+  xwing:  ['255,120,150', 12, 16, 14.4, 4.15]
 };
 
-function beam(col, x, y, a, f, size) { // a: hacia dónde sale; f: intensidad. Con las proporciones del chorro de la visita: largo, blanco al salir y abriéndose
-  const L = (14 + 30 * f) * size * BEAM_LONG * (calm ? 1 : .95 + Math.random() * .1), w = 2 * size * BEAM_WIDE, s = c.createLinearGradient(0, 0, L, 0), al = .5 + .5 * f;
+function beam(col, x, y, a, f, size, wide = size) { // a: hacia dónde sale; f: intensidad. Con las proporciones del chorro de la visita: largo, blanco al salir y abriéndose
+  const L = (14 + 30 * f) * size * BEAM_LONG * (calm ? 1 : .95 + Math.random() * .1), w = 2 * wide * BEAM_WIDE, s = c.createLinearGradient(0, 0, L, 0), al = .5 + .5 * f;
   s.addColorStop(0, `rgba(255,255,255,${al})`); s.addColorStop(.22, `rgba(${col},${.9 * al})`); s.addColorStop(1, `rgba(${col},0)`);
   c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = s; c.beginPath(); c.moveTo(0, -w); c.lineTo(L, -w * 1.95); c.lineTo(L, w * 1.95); c.lineTo(0, w); c.fill(); c.restore();
 }
-function beams([col, tail, nose, side]) {
+function beams([col, tail, nose, side, two]) {
   const f = g.jf || 0, l = g.jl || 0;
-  if (f) beam(col, 0, f > 0 ? tail : -nose, f > 0 ? Math.PI / 2 : -Math.PI / 2, Math.abs(f), f > 0 ? 1 : .6);
+  if (f > 0 && two) for (const x of [-two, two]) beam(col, x, tail, Math.PI / 2, f, .95, .62); // más finos, para que no se pisen
+  else if (f) beam(col, 0, f > 0 ? tail : -nose, f > 0 ? Math.PI / 2 : -Math.PI / 2, Math.abs(f), f > 0 ? 1 : .6);
   if (l) beam(col, l > 0 ? side : -side, 0, l > 0 ? 0 : Math.PI, Math.abs(l), .6);
 }
 function ship() {
