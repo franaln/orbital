@@ -691,10 +691,17 @@ if (!SHIPS[craft]) craft = 'simple'; // el cartel de tocar la nave sale cada vez
 function swap() { audio(); const k = Object.keys(SHIPS); craft = k[(k.indexOf(craft) + 1) % k.length]; save('periapsis.nave', craft); pop = 1; tone(660, 0, .1, 'triangle', .07); $('hint').hidden = true; }
 $('bship').onclick = swap;
 
-// Naves que en vez de gas largan un haz de luz: color, y a qué distancia del centro sale por la cola, la nariz y los costados. Las que no están acá largan gas.
-const BEAMS = { roci: ['90,185,255', 13, 16, 5], falcon: ['110,215,255', 10, 13, 9], stk: ['143,224,200', 12, 13, 7] };
+// Naves que en vez de gas largan un haz de luz. Las que no están acá largan gas.
+const BEAM_LONG = 1.5, BEAM_WIDE = 1.6; // tamaño de los haces: largo y ancho
+// Color, y desde dónde sale el haz: distancia del centro de la nave a la cola, la nariz y los costados (no cambia el tamaño; si es de más, queda despegado).
+const BEAMS = {
+  roci:   ['90,185,255', 13, 16, 5],
+  falcon: ['110,215,255', 10, 13, 9],
+  stk:    ['143,224,200', 12, 13, 7]
+};
+
 function beam(col, x, y, a, f, size) { // a: hacia dónde sale; f: intensidad. Con las proporciones del chorro de la visita: largo, blanco al salir y abriéndose
-  const L = (14 + 30 * f) * size * (calm ? 1 : .95 + Math.random() * .1), w = 2 * size, s = c.createLinearGradient(0, 0, L, 0), al = .5 + .5 * f;
+  const L = (14 + 30 * f) * size * BEAM_LONG * (calm ? 1 : .95 + Math.random() * .1), w = 2 * size * BEAM_WIDE, s = c.createLinearGradient(0, 0, L, 0), al = .5 + .5 * f;
   s.addColorStop(0, `rgba(255,255,255,${al})`); s.addColorStop(.22, `rgba(${col},${.9 * al})`); s.addColorStop(1, `rgba(${col},0)`);
   c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = s; c.beginPath(); c.moveTo(0, -w); c.lineTo(L, -w * 1.95); c.lineTo(L, w * 1.95); c.lineTo(0, w); c.fill(); c.restore();
 }
