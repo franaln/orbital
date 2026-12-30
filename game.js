@@ -224,6 +224,7 @@ Object.assign(PAL, { venus: [['#e6c98a', '#c9a05c', '#f6e6bd']], mars: [['#d9643
   saturn: [['#e6cd92', '#c2a062', '#f7e8bf']], uranus: [['#9fd6d8', '#86c3c8', '#d3f0ee']], neptune: [['#4a78c9', '#345ba6', '#8fb3ee']], pluto: [['#cfae90', '#9c7a62', '#efdcc6']], sedna: [['#c0604a', '#8f4336', '#e09a84']], eris: [['#dfe3e6', '#b3bcc4', '#ffffff']],
   vesta: [['#b8ada0', '#887c70', '#ded5c8']], psyche: [['#a79a86', '#74695a', '#d8c9a8']], hygiea: [['#77736f', '#55514e', '#a19c96']], bennu: [['#6f6c69', '#4c4a48', '#97928c']], eros: [['#b3906c', '#83664a', '#dcbd98']], churyumov: [['#6d6660', '#4a4541', '#9a928a']], hektor: [['#8f5a48', '#673e33', '#bd8570']], chiron: [['#8d8f92', '#66686c', '#b9bcc0']], chariklo: [['#8a7a70', '#62554d', '#b5a498']], quaoar: [['#b07a62', '#815444', '#d9a78e']], arrokoth: [['#b0563e', '#7f3c2d', '#d98a6c']], orcus: [['#b9bec4', '#888e96', '#e6eaee']], haumea: [['#e3e4e2', '#b4b9bb', '#ffffff']], halebopp: [['#a9c3cc', '#7793a0', '#e4f2f4']], makemake: [['#c98a66', '#985f45', '#ecbd9c']], gonggong: [['#b8543f', '#83392d', '#dd8a70']], farout: [['#c58a94', '#935f6b', '#e6b6bc']], farfarout: [['#8f8a96', '#66626e', '#b9b4c0']], europa: [['#e3d6c0', '#b99a7c', '#f7efe0']], callisto: [['#8b7b6b', '#625548', '#b7a692']], enceladus: [['#eef4f6', '#c0d2da', '#ffffff']], deimos: [['#a99480', '#7a6959', '#cdb9a3']],
   io: [['#e8cf6a', '#c0933c', '#f7ebac']], titan: [['#dda24c', '#b57a30', '#f2cd8a']], tatooine: [['#dfb06c', '#c48f4c', '#f3d6a0']], deathstar: [['#9aa3ab', '#7f8890', '#c3cad0']], ice: [['#a9bcc6', '#7690a0', '#e4f0f4']], chip: [['#a9bcc6', '#7690a0', '#e4f0f4']] });
+
 // Contornos muy simplificados, en [longitud, latitud], para ver la Tierra con Sudamérica de frente.
 const LAND = [
   [[-80, 0], [-77, 8], [-72, 12], [-62, 10], [-51, 4], [-44, -2], [-35, -6], [-39, -15], [-41, -22], [-48, -26], [-54, -34], [-58, -38], [-65, -42], [-67, -50], [-68, -55], [-74, -51], [-73, -38], [-70, -20], [-77, -13]],
@@ -269,23 +270,18 @@ function sprite(b) { // cada astro se pinta una sola vez y después se copia
 }
 const X = x => W / 2 + (x - cam.x) * z, Y = y => H / 2 - (y - cam.y) * z;
 const circ = (x, y, r) => { c.beginPath(); c.arc(x, y, Math.max(0, r), 0, 7); };
-function halo(b) { // aro: ahí la gravedad iguala a un chorro
-  const r = Math.sqrt(b.gm / Core.JET) * z, x = X(b.x), y = Y(b.y); if (r < b.R * z * 1.15) return;
-  const col = b.kind === 'star' || b.kind === 'dwarf' ? '255,205,120' : b.kind === 'hole' ? '255,111,78' : '143,224,200';
-  c.strokeStyle = `rgba(${col},.32)`; c.lineWidth = 1; circ(x, y, r); c.stroke();
+// Atmósferas: un brillo del color del astro. Adentro, el giro suma gas y las ráfagas no llegan.
+const DIM = .6; // brillo del fondo general: más chico, más oscuro (1 = los colores de SKY y DEEP tal cual)
+const AIR_IN = .3, AIR_OUT = .1, AIR_ON = 1.1; // brillo pegado al astro, brillo en el borde, y cuánto se prende cuando estás adentro
+function air(q) { // el borde es Core.reach: donde la gravedad del astro iguala a un chorro, con un mínimo para los astros chicos
+  const R = Core.reach(q) * z, x = X(q.x), y = Y(q.y); if (x < -R || x > W + R || y < -R || y > V + R) return;
+  const b = q.bodies[0], hot = b.kind === 'star' || b.kind === 'dwarf', hex = hot ? { blue: '#96beff', red: '#ff7a50' }[b.tint] || '#ffcd78' : b.kind === 'hole' || b.rs ? '#ff6f4e' : (P => P[b.hue % P.length][2])(b.lump ? PAL.lump : PAL[b.is] || PAL[b.kind] || PAL.rock);
+  const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), here = mode !== 'menu' && !g.dead && Math.hypot(g.s.x - q.x, g.s.y - q.y) < Core.reach(q);
+  q.lit = (q.lit || 0) + ((here ? 1 : 0) - (q.lit || 0)) * .12; const k = 1 + (AIR_ON - 1) * q.lit, f = c.createRadialGradient(x, y, b.o ? 0 : Math.min(q.R * z, R * .9), x, y, R), top = b.o ? AIR_IN * .6 : AIR_IN; // en una estrella doble brilla desde el centro, más suave
+  for (let i = 0; i <= 4; i++) f.addColorStop(i / 4 * .97, `rgba(${rgb},${k * (AIR_OUT + (top - AIR_OUT) * (1 - i / 4) ** 2)})`);
+  f.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = f; circ(x, y, R); c.fill();
 }
-// Pozos de gravedad: el fondo se oscurece según la gravedad de cada punto (suma de GM/r², en escala logarítmica).
-// Se calcula en una imagen chica, un punto cada WELL píxeles, y se agranda suavizada.
-const WELL = 6, well = document.createElement('canvas'), wx = well.getContext('2d'); let wi;
-function wells() {
-  const w = Math.ceil(W / WELL) + 1, h = Math.ceil(V / WELL) + 1, ms = g.bodies.filter(b => b.gm).map(b => [X(b.x) / WELL, Y(b.y) / WELL, b.gm * (z / WELL) ** 2, ((b.core * 1.4 || b.R) * z / WELL) ** 2]);
-  if (!wi || wi.width !== w || wi.height !== h) { well.width = w; well.height = h; wi = wx.createImageData(w, h); }
-  for (let j = 0, o = 3; j < h; j++) for (let i = 0; i < w; i++, o += 4) {
-    let a = 0; for (const m of ms) { const dx = m[0] - i - .5, dy = m[1] - j - .5; a += m[2] / Math.max(dx * dx + dy * dy, m[3]); }
-    wi.data[o] = 158 * Math.max(0, Math.min(1, Math.log2(a / (Core.JET * .1)) / 5.6)); // empieza a 0,1 de la fuerza de un chorro y llega al máximo a unas 5 veces
-  }
-  wx.putImageData(wi, 0, 0); c.drawImage(well, 0, 0, w * WELL, h * WELL);
-}
+
 // Cometa: las colas crecen al acercarse a la estrella. La de gas apunta siempre en contra de ella; la de polvo se curva hacia atrás.
 function tail(b) {
   const dx = b.x - b.sys.x, dy = b.y - b.sys.y, r = Math.hypot(dx, dy), k = Core.tailLen(b) / 190; if (!k) return;
@@ -298,6 +294,7 @@ function tail(b) {
   plume(L * .8, L * .38, 13 * z, '251,226,180', .5); plume(L, 0, 6 * z, '150,215,240', .75);
   const q = c.createRadialGradient(x, y, 0, x, y, R * 2.8); q.addColorStop(0, `rgba(215,245,250,${.7 * k})`); q.addColorStop(1, 'rgba(215,245,250,0)'); c.fillStyle = q; circ(x, y, R * 2.8); c.fill();
 }
+
 // Nebulosa: nubes de gas de color y vetas de polvo oscuro, pintadas una sola vez. Va por encima de la nave y de la trayectoria.
 const FOG = [['143,88,122', '196,120,120'], ['58,120,128', '120,170,150'], ['88,84,150', '150,110,160'], ['176,58,72', '226,112,104'], ['196,104,62', '92,150,170'], ['190,96,92', '84,140,160']];
 const puff2 = (q, x, y, r, col, al, flat = 1, rot = 0) => { q.save(); q.translate(x, y); q.rotate(rot); q.scale(1, flat); const f = q.createRadialGradient(0, 0, 0, 0, 0, r); f.addColorStop(0, `rgba(${col},${al})`); f.addColorStop(.5, `rgba(${col},${al * .45})`); f.addColorStop(1, `rgba(${col},0)`); q.fillStyle = f; q.beginPath(); q.arc(0, 0, r, 0, 7); q.fill(); q.restore(); };
@@ -353,6 +350,7 @@ function cloud(n) {
   c.drawImage(k, x - S * z / 2, y - S * z / 2, S * z, S * z);
   c.globalAlpha = 1;
 }
+
 // Agujero negro: la sombra, la luz del disco doblada a su alrededor y el disco de canto por delante. Todo difuso y más
 // brillante de un lado, el que gira hacia nosotros, como en la foto de M87. Se pinta una sola vez.
 function hole(b) {
@@ -368,11 +366,13 @@ function hole(b) {
   streak(4.4, .085, [[0, 'rgba(255,246,224,1)'], [1.8, 'rgba(255,214,150,1)'], [3.2, 'rgba(255,150,75,.7)'], [4.4, 'rgba(230,80,40,0)']]);
   cache.set(b, k); return k;
 }
+
 /* ---- Sorpresas ---- Solo adornos: pasan por detrás de todo y no se chocan. */
 const GUIDE = 42, VOYAGER = 80, // en años luz; en Explorar, a 42 y a 170 unidades astronómicas, donde anda de verdad
   isTwin = d => ['star', 'dwarf'].includes(d.bodies[0].kind) && !!d.bodies[0].o;
 function surprise(kind, vx) { const side = Math.random() < .5 ? -1 : 1; eggs.push({ kind, x: cam.x + side * (W / 2 / z + 30), y: 0, vx: -side * vx, vy: 0, t: 0 });
   const e = eggs[eggs.length - 1]; e.y = cam.y + 60; e.vx += g.s.vx * .6; e.vy = g.s.vy * .6; } // se puede ir para cualquier lado
+
 // Visitas: cada una sale en algunos viajes, una sola vez y en un momento al azar. El número es la probabilidad.
 const VISITS = [['box', .5], ['falcon', .35], ['roci', .35]];
 function visit(kind) {
@@ -431,6 +431,7 @@ function rose(x, y, R) { // la del Principito, bajo su campana
   c.fillStyle = '#e8364f'; circ(0, -10.5, 3.6); c.fill(); c.fillStyle = '#ff8b96'; circ(-.8, -11.2, 1.6); c.fill();
   c.fillStyle = '#d9f1f522'; c.strokeStyle = '#d9f1f5a0'; c.lineWidth = 1; c.beginPath(); c.moveTo(-6.5, 1); c.lineTo(-6.5, -10); c.arc(0, -10, 6.5, Math.PI, 0); c.lineTo(6.5, 1); c.closePath(); c.fill(); c.stroke(); c.restore();
 }
+
 // Cúmulos de estrellas: las Pléyades, pocas y azules; Omega Centauri, una bola de miles.
 // Cúmulos de galaxias con algo propio. gal: una galaxia chica; swarm: n galaxias repartidas en un óvalo.
 const gal = (q, glow, x, y, w, a, flat, col) => { q.save(); q.translate(x, y); q.rotate(a); q.scale(1, flat); glow(0, 0, w, col, .95); glow(0, 0, w * .4, '255,248,228', 1); q.restore(); };
@@ -469,6 +470,7 @@ function cluster(m) {
   }
   const S = 300 * z; c.drawImage(k, X(m.x) - S / 2, Y(m.y) - S / 2, S, S);
 }
+
 // La Vía Láctea vista desde adentro: una banda de luz con polvo oscuro. Se ve cada vez más hasta el centro y se apaga al salir.
 let band;
 function milky() {
@@ -482,6 +484,7 @@ function milky() {
   const S = Math.max(W, V) * 1.35, k = .006 * z, lim = (S - Math.max(W, V)) / 2, off = v => Math.max(-lim, Math.min(lim, v)); // se corre apenas, como algo muy lejano
   c.globalAlpha = al; c.drawImage(band, W / 2 - S / 2 - off(cam.x * k), V / 2 - S / 2 + off(cam.y * k), S, S); c.globalAlpha = 1;
 }
+
 // Galaxia: se pinta de frente una sola vez; al copiarla se inclina y gira muy despacio.
 const discs = {};
 function galaxy(b, x, y, now) {
@@ -533,6 +536,7 @@ function galaxy(b, x, y, now) {
 function jets(b, x, y) { // chorros de un agujero negro que está tragando mucho gas; M87 muestra uno solo
   c.save(); c.translate(x, y); c.rotate(-.1); for (const s of b.jet > 1 ? [-1, 1] : [-1]) { const f = c.createLinearGradient(0, 0, 0, s * 240 * z); f.addColorStop(0, 'rgba(190,215,255,.75)'); f.addColorStop(1, 'rgba(190,215,255,0)'); c.fillStyle = f; c.beginPath(); c.moveTo(-3 * z, 0); c.lineTo(-17 * z, s * 240 * z); c.lineTo(17 * z, s * 240 * z); c.lineTo(3 * z, 0); c.fill(); } c.restore();
 }
+
 // Red cósmica: filamentos de galaxias, de fondo. Se pinta por baldosas que encajan entre sí y se guardan las últimas.
 const TILE = 320, KNOT = 64, tiles = new Map();
 function tile(i, j) {
@@ -629,7 +633,8 @@ const ring = (f, x, y, a, b, w = .45) => { c.strokeStyle = f; c.lineWidth = w; c
 const SHIPS = {
   simple() {
     fill(HOT, 'M-3 1L-8 9L-3 7ZM3 1L8 9L3 7Z'); fill(INK, 'M0-12C6-6 5 3 3.5 8L-3.5 8C-5 3-6-6 0-12Z');
-    fill(SHADE, 'M0-12C6-6 5 3 3.5 8L1 8C3 1 3-6 0-12Z'); dot(GLASS, 0, -3, 2.3);
+    fill(SHADE, 'M0-12C6-6 5 3 3.5 8L1 8C3 1 3-6 0-12Z');
+    dot(GLASS, 0, -3, 2.3);
   },
   classic() {
     const b = 'M0-13C6.5-7.5 6.5 1 4 8L-4 8C-6.5 1-6.5-7.5 0-13Z'; fill(DARK, 'M-2.6 7.5L2.6 7.5L3.4 10.5L-3.4 10.5Z');
@@ -682,7 +687,7 @@ const SHIPS = {
   },
 };
 let craft = load('periapsis.nave'), pop = 0; // pop: al cambiarla crece un momento, para verla bien
-$('hint').hidden = !!SHIPS[craft]; if (!SHIPS[craft]) craft = 'simple';
+if (!SHIPS[craft]) craft = 'simple'; // el cartel de tocar la nave sale cada vez que se abre el juego, hasta tocarla
 function swap() { audio(); const k = Object.keys(SHIPS); craft = k[(k.indexOf(craft) + 1) % k.length]; save('periapsis.nave', craft); pop = 1; tone(660, 0, .1, 'triangle', .07); $('hint').hidden = true; }
 $('bship').onclick = swap;
 
@@ -702,6 +707,7 @@ function ship() {
   const q = z * 1.15 * (1 + 1.6 * Math.min(1, pop * 1.6));
   c.save(); c.translate(X(g.s.x), Y(g.s.y)); c.rotate(Math.atan2(g.hx, g.hy)); c.scale(q, q); if (BEAMS[craft]) beams(BEAMS[craft]); SHIPS[craft](); c.restore();
 }
+
 // Radiación: rayos sueltos con su estela, y las ráfagas, que no entran en la cola de los astros.
 const BEAM = '#d3b4ff';
 function muons(b) { // la lluvia de muones sigue para adelante, abriéndose; el mensaje, solo si pegó en el planeta que estás orbitando
@@ -709,12 +715,12 @@ function muons(b) { // la lluvia de muones sigue para adelante, abriéndose; el 
   if (b.home && !g.muons && !g.burst && !g.alert) { g.muons = true; g.alert = { t: txt.egg.muon, left: 4 }; }
 }
 const glow = w => Math.max(0, Math.min(1, (w.end - g.s.t) / .5, (g.s.t - w.at + Core.RAY.warn) / .5));
-function shelter() { // zona protegida: un cono detrás de cada astro, esfumado en la punta
+function shelter() { // zona protegida: la atmósfera de cada astro y un cono detrás, esfumado en la punta
   const w = g.burst, k = glow(w), a = Math.atan2(-w.y, w.x), { open, len } = Core.COVER, n = 1 + open * open, e = (Math.sqrt(open * open + n * (len * len - 1)) - open) / n, t = Math.atan2(1 + e * open, e); // e, t: dónde el costado se junta con el arco del final
   for (const q of g.systems) {
     const r = Core.tail(q) * z, x = X(q.x), y = Y(q.y), L = r * len; if (x < -L || x > W + L || y < -L || y > V + L) continue;
     c.save(); c.translate(x, y); c.rotate(a); const f = c.createRadialGradient(0, 0, 0, 0, 0, L); f.addColorStop(0, `rgba(143,224,200,${.34 * k})`); f.addColorStop(.6, `rgba(143,224,200,${.2 * k})`); f.addColorStop(1, 'rgba(143,224,200,.02)');
-    c.fillStyle = f; c.beginPath(); c.moveTo(0, -r); c.arc(0, 0, L, -t, t); c.lineTo(0, r); c.closePath(); c.fill(); c.restore();
+    c.fillStyle = f; c.beginPath(); c.moveTo(0, -r); c.arc(0, 0, L, -t, t); c.lineTo(0, r); c.arc(0, 0, r, Math.PI / 2, Math.PI * 1.5); c.closePath(); c.fill(); c.restore();
   }
 }
 function rays(now) {
@@ -745,23 +751,25 @@ function puff(ux, uy, f) { // el gas sale para el lado contrario al empuje; f = 
   const a = (Math.random() - .5) * .5, cx = ux * Math.cos(a) - uy * Math.sin(a), cy = ux * Math.sin(a) + uy * Math.cos(a), v = (110 + Math.random() * 60) * (.45 + .55 * f);
   bits.push({ x: g.s.x + ux * 8, y: g.s.y + uy * 8, vx: g.s.vx + cx * v, vy: g.s.vy + cy * v, l: .4, m: .4, r: (1.5 + Math.random() * 2) * (.5 + .6 * f), c: '#e9f7ef' });
 }
+
 // Explorar: colores del fondo según la distancia a la Tierra en el juego.
 const DEEP = [[0, 31, 36, 47], [25000, 25, 34, 47], [47000, 22, 27, 42], [54500, 20, 24, 44], [85000, 24, 34, 58], [118000, 25, 29, 52], [165000, 31, 27, 56], [215000, 38, 31, 50], [270000, 42, 31, 45], [Core.MAP.EDGE + 4000, 18, 19, 30], [Core.MAP.WEB - 2000, 16, 17, 28], [Core.MAP.WEB + 10000, 29, 16, 22], [Core.MAP.LAST - 10000, 38, 16, 20], [Core.MAP.LAST + 200, 96, 32, 22]];
+
 // Regiones del modo infinito: cada 25 años luz el fondo termina de pasar, muy de a poco, al color siguiente.
 const SKY = [[31, 36, 47], [15, 43, 48], [15, 35, 62], [36, 30, 66], [54, 26, 46]], REGION = 25;
 function sky() {
   if (g.open) {
     const r = Math.hypot(g.s.x, g.s.y), i = Math.max(1, DEEP.findIndex(d => d[0] > r)), a = r >= DEEP[DEEP.length - 1][0] ? DEEP[DEEP.length - 1] : DEEP[i - 1], b = r >= a[0] && a === DEEP[DEEP.length - 1] ? a : DEEP[i], k = a === b ? 0 : (r - a[0]) / (b[0] - a[0]);
-    return [1, 2, 3].map(n => Math.round(a[n] + (b[n] - a[n]) * k));
+    return [1, 2, 3].map(n => Math.round((a[n] + (b[n] - a[n]) * k) * DIM));
   }
   const u = g.m ? 0 : Core.now(g) / REGION, i = Math.floor(u), q = u - i, k = q * q * (3 - 2 * q), a = SKY[i % SKY.length], b = SKY[(i + 1) % SKY.length];
-  return a.map((v, n) => Math.round(v + (b[n] - v) * k));
+  return a.map((v, n) => Math.round((v + (b[n] - v) * k) * DIM));
 }
 let shown = '';
 function paint() { // el fondo tiñe también la parte de abajo y los botones
   const s = sky(), rgb = k => s.map(v => Math.round(v * k)), css = `rgb(${s})`; if (css === shown) return css;
   const set = (n, v) => document.documentElement.style.setProperty(n, v);
-  set('--bg', css); set('--dark', rgb(.7).join(' ')); set('--key', `rgb(${rgb(1.55)})`); set('--edge', `rgb(${rgb(1.22)})`);
+  set('--bg', css); set('--dark', rgb(.9).join(' ')); set('--key', `rgb(${rgb(1.55 / DIM)})`); set('--edge', `rgb(${rgb(1.22 / DIM)})`);
   document.querySelector('meta[name=theme-color]').content = css;
   return shown = css;
 }
@@ -817,7 +825,7 @@ function draw(now) {
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = paint(); c.fillRect(0, 0, W, V);
   const lone = g.open ? 1 - .8 * Math.max(0, Math.min(1, (Math.hypot(g.s.x, g.s.y) - Core.MAP.EDGE) / 2000)) : 1; // entre las galaxias casi no hay estrellas
   for (const s of stars) { const m = (v, n) => (v % n + n) % n; c.globalAlpha = (.25 + s.d * 2.2) * lone; c.fillStyle = INK; c.fillRect(m(s.x * W - cam.x * z * s.d, W), m(s.y * V + cam.y * z * s.d, V), s.r, s.r); }
-  c.globalAlpha = 1; if (g.open) { milky(); cosmos(); dust(); } wells(); if (g.open) { for (const n of g.clouds) if (n.art) cloud(n); for (const m of g.soft) if (m.soft === 'void') hollow(m); else if (m.soft !== 'cloud') cluster(m); } // las nebulosas famosas quedan de fondo
+  c.globalAlpha = 1; if (g.open) { milky(); cosmos(); dust(); for (const n of g.clouds) if (n.art) cloud(n); for (const m of g.soft) if (m.soft === 'void') hollow(m); else if (m.soft !== 'cloud') cluster(m); } // las nebulosas famosas quedan de fondo
   if (g.mark && mode !== 'menu') { // hasta dónde llegaste en tu mejor viaje
     const r = markR(), a = Math.atan2(cam.y, cam.x), x = X(Math.cos(a) * r), y = Y(Math.sin(a) * r); // un círculo alrededor de la Tierra
     if (Math.abs(Math.hypot(cam.x, cam.y) - r) * z < Math.hypot(W, 2 * V - H) / 2) {
@@ -826,7 +834,7 @@ function draw(now) {
     }
   }
 
-  for (const b of g.bodies) if (b.gm && !b.core && !(b.kind === 'moon' && b.o)) halo(b);
+  for (const q of g.systems) if (q.gm && q.bodies[0] && !q.core) air(q);
   if (g.burst && !g.dead) shelter();
   if (g.m) for (const k of g.m.marks) { // objetivos de la misión
     const o = k.body != null ? g.systems[k.sys].bodies[k.body] : g.systems[k.sys], x = X(o.x), y = Y(o.y);
@@ -836,11 +844,13 @@ function draw(now) {
     }
     if (k.r2) { c.strokeStyle = '#f2c98326'; c.lineWidth = (k.r2 - k.r) * z; circ(x, y, (k.r + k.r2) / 2 * z); c.stroke(); }
     c.strokeStyle = '#f2c983'; c.lineWidth = 2; c.setLineDash([7, 7]); for (const q of [k.r, k.r2]) if (q) { circ(x, y, q * z); c.stroke(); } c.setLineDash([]);
+
   }
   const d = g.dom; // vuelta en curso
-  if (mode !== 'menu' && d.i && (!g.m || g.systems[g.m.lap - 1] === d && !(g.m.dir * d.turn < 0)) && Math.abs(d.turn) > .5) {
-    const r = (d.bodies[0].rs ? 58 : d.R + 14) * z, end = -g.ang, st = end + d.turn; c.lineWidth = 4; c.lineCap = 'round'; c.strokeStyle = '#8fe0c833'; circ(X(d.x), Y(d.y), r); c.stroke();
-    c.strokeStyle = GAS; c.beginPath(); c.arc(X(d.x), Y(d.y), r, st, end, d.turn > 0); c.stroke(); c.lineCap = 'butt';
+  if (mode !== 'menu' && d.i && (!g.m || g.systems[g.m.lap - 1] === d && !(g.m.dir * d.turn < 0)) && (g.m ? Math.abs(d.turn) : d.near) > (g.m ? .5 : .15)) { // en los otros modos muestra lo que cuenta para el gas (counts, en physics.js)
+    const dir = g.m ? Math.sign(d.turn) : Math.sign((g.s.x - d.x) * g.s.vy - (g.s.y - d.y) * g.s.vx) || 1, done = g.m ? Math.abs(d.turn) : d.near, out = !g.m && !Core.counts(g);
+    const r = (d.bodies[0].rs ? 58 : d.R + 14) * z, end = -g.ang, st = end + dir * done; c.lineWidth = 4; c.lineCap = 'round'; c.strokeStyle = '#8fe0c833'; circ(X(d.x), Y(d.y), r); c.stroke();
+    c.globalAlpha = out ? .35 : 1; c.strokeStyle = !g.m && d.laps ? INK : GAS; c.beginPath(); c.arc(X(d.x), Y(d.y), r, st, end, dir > 0); c.stroke(); c.lineCap = 'butt'; c.globalAlpha = 1; // apagada: vas de paso, afuera del círculo, y no suma; clara: ya le diste una vuelta, solo suma al completar otra
   }
   for (const w of waves) for (let i = 0; i < 4; i++) { const t = w.t - i * .28; if (t > 0) { c.globalAlpha = Math.max(0, .5 - t * .2); c.strokeStyle = '#cfeee6'; c.lineWidth = 2; circ(X(w.x), Y(w.y), (60 + t * 190) * z); c.stroke(); } } c.globalAlpha = 1;
   for (const e of eggs) egg(e);
@@ -858,6 +868,7 @@ function draw(now) {
     if (p.hit) { const x = X(p.hit[0]), y = Y(p.hit[1]); c.strokeStyle = HOT; c.lineWidth = 3; c.beginPath(); c.moveTo(x - 6, y - 6); c.lineTo(x + 6, y + 6); c.moveTo(x + 6, y - 6); c.lineTo(x - 6, y + 6); c.stroke(); }
   }
   if (g.rays && !g.dead) rays(now);
+
   for (const b of bits) { c.globalAlpha = Math.max(0, b.l / b.m) * .8; c.fillStyle = b.c; circ(X(b.x), Y(b.y), b.r * z * (1.6 - .6 * b.l / b.m)); c.fill(); }
   c.globalAlpha = 1;
   if (!g.dead) ship();

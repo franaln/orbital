@@ -7,7 +7,7 @@
    Lunas, asteroides y satélites siguen elipses de Kepler exactas alrededor de su astro. */
 const Core = (() => {
   const MAP = typeof UNIVERSE !== 'undefined' ? UNIVERSE : require('./universe.js'); // el mapa del modo Explorar
-  const K = 2.84, JET = 75, BURN = 1 / 3, DT = 1 / 240, SHIP = 5, NEAR = 240, FAR = 420, LOST = 8, LY = 138;
+  const K = 2.84, JET = 75, BURN = 1 / 5, DT = 1 / 240, SHIP = 5, NEAR = 240, FAR = 420, LOST = 8, LY = 138;
   // Avance en años luz: la separación media entre astros (unas 540 u) equivale a los 4,2 años luz del Sol a Próxima Centauri.
   // Se mide el punto más lejano de la Tierra que se alcanzó, desde el borde de la órbita inicial: dar vueltas o volver no suma ni resta.
   const dist = g => Math.max(0, g.top - 90) / LY; // lo más lejos que llegó: es lo que vale para el récord
@@ -178,17 +178,16 @@ const Core = (() => {
   const hold = (g, ok, dt) => { g.hold = ok && !g.jf && !g.jl ? g.hold + dt : 0; return g.hold > 1.5; };
   const from = (g, k) => Math.hypot(g.s.x - g.systems[k].x, g.s.y - g.systems[k].y);
   const E32 = mass(5.5, 32);
-  
   // Radiación del modo infinito. Rayos cósmicos sueltos, que se esquivan, y más lejos ráfagas que barren todo menos la cola de los astros.
   // Cada impacto baja el escudo; sin escudo, el siguiente termina el viaje. Una vuelta completa lo recarga.
   const RAY = { v: 170, r: 10, hit: .12, from: 1.5, burst: 7, warn: 2.8, last: 3, tick: 1 / 3, drain: .045 };
 
-  // Zona protegida detrás de un astro: un cono que arranca tan ancho como su círculo y se va abriendo. open: cuánto se abre; len: largo, en anchos del círculo.
+  // Zona protegida de las ráfagas: toda la atmósfera y, detrás del astro, un cono que arranca de ese ancho y se va abriendo. open: cuánto se abre; len: largo, en radios de la atmósfera.
   const COVER = { open: .6, len: 3.5 };
   function shaded(g, x, y) {
-    const u = g.burst; return g.systems.some(q => { const dx = x - q.x, dy = y - q.y, a = dx * u.x + dy * u.y, w = tail(q); return a > 0 && Math.abs(dx * u.y - dy * u.x) < w + a * COVER.open && Math.hypot(dx, dy) < w * COVER.len; });
+    const u = g.burst; return g.systems.some(q => { const dx = x - q.x, dy = y - q.y, a = dx * u.x + dy * u.y, w = tail(q), r = Math.hypot(dx, dy); return r < w || a > 0 && Math.abs(dx * u.y - dy * u.x) < w + a * COVER.open && r < w * COVER.len; });
   }
-  const tail = q => reach(q) * .95;
+  const tail = q => reach(q);
   function struck(g, loss) {
     if (g.s.t < g.safe) return;
     if (g.shield <= 0) { g.dead = g.deadKind = 'ray'; return; }
@@ -473,8 +472,8 @@ const Core = (() => {
     for (const q of g.systems) { const a = q.gm / ((q.x - s.x) ** 2 + (q.y - s.y) ** 2); if (a > best) { best = a; d = q; } }
     const dx = s.x - d.x, dy = s.y - d.y, ang = Math.atan2(dy, dx);
     if (g.ang === null) g.ang = ang; // recién ubicada: un viaje guardado o la vuelta después de un choque
-    if (d !== g.dom) { if (g.dom) g.dom.turn = 0; g.dom = d; d.turn = d.near = 0; }
-    else { let q = ang - g.ang; if (q > Math.PI) q -= 2 * Math.PI; if (q < -Math.PI) q += 2 * Math.PI; d.turn += q; if (Math.hypot(dx, dy) < reach(d)) d.near = (d.near || 0) + q; }
+    if (d !== g.dom) { if (g.dom) g.dom.turn = 0; g.dom = d; d.turn = 0; }
+    else { let q = ang - g.ang; if (q > Math.PI) q -= 2 * Math.PI; if (q < -Math.PI) q += 2 * Math.PI; d.turn += q; if (counts(g)) d.near = (d.near || 0) + Math.abs(q); }
     g.ang = ang;
     if (g.m) {
       const sense = Math.sign(dx * s.vy - dy * s.vx); if (sense !== g.sense) { d.turn = 0; g.sense = sense; }
@@ -485,11 +484,11 @@ const Core = (() => {
       return;
     }
     // Cada cuarto de vuelta a un astro nuevo ya devuelve algo de gas; la vuelta entera llena el tanque.
-    // Pasar de largo también cuenta: es impulsarse con la gravedad del astro. Pero solo suma lo que se gira adentro del círculo.
-    const quarter = Math.floor(Math.abs(d.near || 0) / (Math.PI / 2));
-    if (d.i && !d.laps && quarter > d.quarters && quarter < 4) { d.quarters = quarter; if (g.gas < 1) { g.gas = Math.min(1, g.gas + (g.open ? .1 : .05)); g.ev.push(['quarter', 'pass']); } }
-    if (Math.abs(d.turn) >= 2 * Math.PI) {
-      d.turn = d.near = 0; d.laps++;
+    // Pasar de largo también cuenta: es impulsarse con la gravedad del astro. Pero solo suma lo que se gira adentro del círculo o ya en órbita (near), que es lo que muestra la barra; si te vas y volvés, sigue desde donde estaba.
+    const quarter = Math.floor((d.near || 0) / (Math.PI / 2));
+    if (d.i && !d.laps && quarter > d.quarters && quarter < 4) { d.quarters = quarter; if (g.gas < 1) { g.gas = Math.min(1, g.gas + (g.open ? .15 : .15)); g.ev.push(['quarter', 'pass']); } }
+    if (d.near >= 2 * Math.PI) {
+      d.near = 0; d.laps++;
       const low = [g.gas < .98, !!g.rays && g.shield < .98];
       if (g.rays) g.shield = d.laps === 1 || d.i === 0 ? 1 : Math.min(1, g.shield + .3);
       if (d.i === 0) g.gas = 1;
@@ -508,6 +507,7 @@ const Core = (() => {
   }
   // Radio del círculo que se dibuja: ahí la gravedad iguala a un chorro. Los astros muy livianos no lo tienen: vale pasar rozándolos.
   // En las estrellas dobles hay que orbitar por afuera de los dos círculos.
+  const counts = g => { const d = g.dom, s = g.s, R = Math.hypot(s.x - d.x, s.y - d.y); return R < reach(d) || (s.vx * s.vx + s.vy * s.vy) / 2 < d.gm / R; }; // si lo que girás suma para el gas: adentro del círculo, o afuera pero en órbita
   const reach = d => Math.max(Math.sqrt(d.gm / JET), d.R + (d.bodies[0]?.o ? 75 : 25));
   function fog(g) { if (!g.fog && g.clouds.some(q => Math.hypot(q.x - g.s.x, q.y - g.s.y) < q.R)) { g.fog = true; g.ev.push(['nebula', 'pass']); } }
   // Futuro sin tocar nada: la misma física, con paso más grueso.
@@ -538,6 +538,6 @@ const Core = (() => {
     if (low < d.R + 18 && tp > .5 && q.r < 330) return (d.x - s.x) * s.vy - (d.y - s.y) * s.vx > 0 ? 'l' : 'r'; // astro a la derecha: empujar a la izquierda
     return low > d.R + 12 && low < 150 && q.r < 200 && tp < .5 && tp > -1.2 ? 'brake' : null;
   }
-  return { tailLen, inTail, hard, dist, now, real: MAP.real, MAP, shaded, tail, reach, RAY, COVER, inC, kms, proper, tip, throttle, newGame, newFree, snap, goHome, count, TOTAL, newMission, MISSIONS, starsFor, tick, predict, elements, place, step, kepler, orbit, mass, gravity, DT, JET, LOST, SHIP, LY };
+  return { tailLen, inTail, hard, dist, now, real: MAP.real, MAP, shaded, tail, reach, counts, RAY, COVER, inC, kms, proper, tip, throttle, newGame, newFree, snap, goHome, count, TOTAL, newMission, MISSIONS, starsFor, tick, predict, elements, place, step, kepler, orbit, mass, gravity, DT, JET, LOST, SHIP, LY };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
