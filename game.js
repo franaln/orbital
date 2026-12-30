@@ -150,7 +150,8 @@ function record() { // guarda la distancia si es récord; también al salir o re
 function die() {
   mode = 'over'; overAt = performance.now(); clearInput(); sfx.dead(); try { navigator.vibrate?.(120); } catch {}
   const far = reached(), rec = record();
-  if (g.deadKind !== 'lost') for (let i = 0; i < 46; i++) { const a = Math.random() * 6.28, v = 15 + Math.random() * 95; bits.push({ x: g.s.x, y: g.s.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1.3, m: 1.3, r: 1 + Math.random() * 3, c: i % 3 ? HOT : INK }); }
+  const at = g.deadKind === 'late' ? g.systems[0].bodies[1] : g.s; // en el rescate, la que choca es la otra
+  if (g.deadKind !== 'lost') for (let i = 0; i < 46; i++) { const a = Math.random() * 6.28, v = 15 + Math.random() * 95; bits.push({ x: at.x, y: at.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1.3, m: 1.3, r: 1 + Math.random() * 3, c: i % 3 ? HOT : INK }); }
   $('why').textContent = txt.crash[g.dead] || txt.over[g.deadKind === 'hole' ? 'swallowed' : g.deadKind === 'galaxy' ? 'center' : 'crashed'](txt.place[g.dead]);
   $('fin').innerHTML = `${num(far, 1)} <small>${txt.over.farthest}</small>`;
   $('sum').innerHTML = txt.over.trip(g.passed, g.laps) + '\n' + (rec ? `<b>${txt.over.newRecord}</b>` : txt.over.record(num(best, 1)));
@@ -596,6 +597,11 @@ function body(b, now) {
     }
     c.restore(); return;
   }
+  if (b.kind === 'point') return;
+  if (b.is === 'lifeboat') { // la nave sin gas del rescate: una cápsula que da tumbos y pide auxilio
+    c.save(); c.translate(x, y); c.scale(z * 1.5, z * 1.5); c.save(); c.rotate(calm ? .5 : now * .9); SHIPS.capsule(); c.restore();
+    const k = calm ? .3 : now * .8 % 1; c.globalAlpha = 1 - k * .8; c.strokeStyle = HOT; c.lineWidth = 2.2; circ(0, 0, 14 + 14 * k); c.stroke(); c.restore(); return;
+  }
   if (b.kind === 'sat' || b.kind === 'station') {
     c.save(); c.translate(x, y); c.scale(z, z); c.rotate(calm ? .5 : now * .6 + b.id * 6);
     if (b.kind === 'sat') { c.fillStyle = '#5b8fb0'; c.fillRect(-13, -4, 9, 8); c.fillRect(4, -4, 9, 8); c.strokeStyle = BG; c.lineWidth = .8; c.beginPath(); c.moveTo(-8.5, -4); c.lineTo(-8.5, 4); c.moveTo(8.5, -4); c.lineTo(8.5, 4); c.stroke(); c.fillStyle = INK; c.fillRect(-4, -5, 8, 10); c.fillStyle = HOT; circ(0, 0, 2); c.fill(); }
@@ -857,13 +863,14 @@ function draw(now) {
   for (const q of g.systems) if (q.gm && q.bodies[0] && !q.core) air(q);
   if (g.burst && !g.dead) shelter();
   if (g.m) for (const k of g.m.marks) { // objetivos de la misión
-    const o = k.body != null ? g.systems[k.sys].bodies[k.body] : g.systems[k.sys], x = X(o.x), y = Y(o.y);
+    const o = k.x != null ? k : k.body != null ? g.systems[k.sys].bodies[k.body] : g.systems[k.sys], x = X(o.x), y = Y(o.y), ok = g.seenMarks.has(g.m.marks.indexOf(k)); // ok: ya pasaste por ahí
     if (k.beam) { // antena del planeta que gira, con su haz
       const { a, w, half, r } = k.beam, t = -a - w * g.s.t, R0 = o.R * z; c.fillStyle = '#8fe0c826'; c.beginPath(); c.arc(x, y, r * z, t - half, t + half); c.arc(x, y, R0, t + half, t - half, true); c.fill();
       c.strokeStyle = GAS; c.lineWidth = 3; c.beginPath(); c.moveTo(x + Math.cos(t) * R0 * .9, y + Math.sin(t) * R0 * .9); c.lineTo(x + Math.cos(t) * (R0 + 12 * z), y + Math.sin(t) * (R0 + 12 * z)); c.stroke(); continue;
     }
     if (k.r2) { c.strokeStyle = '#f2c98326'; c.lineWidth = (k.r2 - k.r) * z; circ(x, y, (k.r + k.r2) / 2 * z); c.stroke(); }
-    c.strokeStyle = '#f2c983'; c.lineWidth = 2; c.setLineDash([7, 7]); for (const q of [k.r, k.r2]) if (q) { circ(x, y, q * z); c.stroke(); } c.setLineDash([]);
+    c.strokeStyle = ok ? GAS : '#f2c983'; c.lineWidth = 2; if (!ok) c.setLineDash([7, 7]); for (const q of [k.r, k.r2]) if (q) { circ(x, y, q * z); c.stroke(); } c.setLineDash([]);
+    if (k.prog && g.frac > 0) { c.strokeStyle = GAS; c.lineWidth = 4; c.beginPath(); c.arc(x, y, k.r * z, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, g.frac)); c.stroke(); } // cuánto falta para cumplirlo
 
   }
   const d = g.dom; // vuelta en curso
@@ -882,7 +889,8 @@ function draw(now) {
     c.save(); c.translate(Math.max(9, Math.min(W - 9, x)), Math.max(9, Math.min(H - 9, y))); c.rotate(Math.atan2(ny - y, nx - x)); c.fillStyle = HOT; c.beginPath(); c.moveTo(10, 0); c.lineTo(-3, -8); c.lineTo(-3, 8); c.fill(); c.restore();
   }
   if (!g.dead) {
-    const p = Core.predict(g, g.m ? 12 : 5.5), n = p.pts.length / 2; c.fillStyle = p.hit ? HOT : INK;
+    const far = g.m && g.m.frame ? g.systems[0].bodies[g.m.frame] : null, by = far && Math.hypot(far.x - g.s.x, far.y - g.s.y) < g.m.marks[0].r ? far : null; // cerca de un objetivo que se mueve, los puntos se ven desde él
+    const p = Core.predict(g, g.m ? 12 : 5.5, 1 / 90, by), n = p.pts.length / 2; c.fillStyle = p.hit ? HOT : INK;
     for (let i = 0; i < n; i++) { c.globalAlpha = .95 - .75 * i / (g.m ? 120 : 55); circ(X(p.pts[2 * i]), Y(p.pts[2 * i + 1]), 1.9); c.fill(); }
     c.globalAlpha = 1;
     if (p.hit) { const x = X(p.hit[0]), y = Y(p.hit[1]); c.strokeStyle = HOT; c.lineWidth = 3; c.beginPath(); c.moveTo(x - 6, y - 6); c.lineTo(x + 6, y + 6); c.moveTo(x + 6, y - 6); c.lineTo(x - 6, y + 6); c.stroke(); }
@@ -891,7 +899,7 @@ function draw(now) {
 
   for (const b of bits) { c.globalAlpha = Math.max(0, b.l / b.m) * .8; c.fillStyle = b.c; circ(X(b.x), Y(b.y), b.r * z * (1.6 - .6 * b.l / b.m)); c.fill(); }
   c.globalAlpha = 1;
-  if (!g.dead) ship();
+  if (!g.dead || g.deadKind === 'late') ship();
   for (const n of g.clouds || []) if (!n.art) cloud(n);
   if (g.open) names(); if (!g.m && mode !== 'menu' && !g.dead) { const home = compass(); if (g.open) signs(home); }
   if (!g.dead) {

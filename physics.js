@@ -216,11 +216,20 @@ const Core = (() => {
       if (n < RAY.burst) g.nextBurst = null; else if (g.nextBurst == null) g.nextBurst = t + u(3, 7);
       else if (t > g.nextBurst) { const a = u(0, 2 * Math.PI); g.burst = { x: Math.cos(a), y: Math.sin(a), at: t + RAY.warn, end: t + RAY.warn + RAY.last, next: t + RAY.warn }; g.ev.push(['burst', 'warn']); }
     } else if (t > w.end) { g.burst = null; g.nextBurst = t + u(15, 21) - 7 * hard(n); }
-    else if (t > w.next) { w.next += RAY.tick; if (!shaded(g, s.x, s.y)) struck(g, RAY.drain); }
+    else sweep(g, w);
+  }
+  function sweep(g, w) { if (g.s.t > w.next) { w.next += RAY.tick; if (!shaded(g, g.s.x, g.s.y)) struck(g, RAY.drain); } } // la ráfaga golpea de a tandas al que está descubierto
+  // Ráfagas de una misión: siempre iguales, una cada every segundos (de aviso a aviso) y desde los rumbos de from.
+  function storm(g) {
+    const m = g.m.storm, t = g.s.t, w = g.burst;
+    if (w) { if (t > w.end) g.burst = null; else sweep(g, w); }
+    else if (t >= m.first + g.bursts * m.every) { const a = m.from[g.bursts++ % m.from.length], at = t + RAY.warn; g.burst = { x: Math.cos(a), y: Math.sin(a), at, end: at + RAY.last, next: at }; g.ev.push(['burst', 'warn']); }
   }
   // Cola de un cometa: apunta en contra de la estrella y se achica lejos de ella. Devuelve su largo (0 si ya no tiene).
   const tailLen = b => 190 * Math.max(0, Math.min(1, (400 - Math.hypot(b.x - b.sys.x, b.y - b.sys.y)) / 250));
   const inTail = (s, b) => { const x = b.x - b.sys.x, y = b.y - b.sys.y, r = Math.hypot(x, y), dx = s.x - b.x, dy = s.y - b.y, along = (dx * x + dy * y) / r; return along > 0 && along < .8 * tailLen(b) && Math.abs(dx * y - dy * x) / r < 14; };
+  const near = (g, b, r) => Math.hypot(b.x - g.s.x, b.y - g.s.y) < r;
+  const POINT = { kind: 'point', R: -99, gm: 0 }; // lugar que se mueve pero no es un astro: no se dibuja ni se choca
   const SYNC = Math.sqrt(E32 / 150 ** 3); // giro del planeta que iguala a una órbita de radio 150
   const MISSIONS = [
     { id: 'escape',
@@ -280,13 +289,51 @@ const Core = (() => {
         const side = Math.sign(s.y), dir = Math.sign(s.x - x0); if (g.lobe && g.lobe.side === -side && g.lobe.dir === dir) { g.eight = true; g.ev.push(['eightCross', 'pass']); }
         else if (!g.lobe || g.lobe.side !== side) g.ev.push(['eightHalf', 'pass']);
         g.lobe = { side, dir }; return false; } },
+    { id: 'rescate',
+      tank: 2, stars: [0.5, 0.8], view: [0, 0, 560, 680], lim: 440, start: ring(E32, 85),
+      sys: () => { const q = planet(0, 0, 32, 'rock', 5.5, 2); q.list.push({ kind: 'station', is: 'lifeboat', R: 9, gm: 0, o: orbit(E32, 165, .83, -1.1, 2.1, 1) }); return [q]; }, marks: [],
+      done: g => { const b = g.systems[0].bodies[1]; if (b && Math.hypot(b.x, b.y) < 32 + 6) g.dead = g.deadKind = 'late'; return g.got > 0; } },
+    { id: 'alunizar',
+      tank: 3, stars: [0.45, 0.7], view: [0, 0, 600, 700], lim: 460, start: ring(E32, 78),
+      sys: () => { const q = planet(0, 0, 32); q.list[0].is = 'earth'; q.list.push({ kind: 'moon', is: 'luna', R: 19, gm: mass(3.3, 19), o: orbit(E32, 225, 0, 0, 2.6, 1) }); return [q]; }, marks: [{ sys: 0, body: 1, r: 85, prog: true }], frame: 1,
+      done: g => { // la vuelta se cuenta alrededor de la Luna, que se mueve
+        const b = g.systems[0].bodies[1], a = Math.atan2(g.s.y - b.y, g.s.x - b.x); if (!near(g, b, 85)) { g.around = null; g.frac = 0; return false; }
+        if (g.around) { let q = a - g.around.a; if (q > Math.PI) q -= 2 * Math.PI; if (q < -Math.PI) q += 2 * Math.PI; g.around.sum += q; g.around.a = a; } else g.around = { a, sum: 0 };
+        g.frac = Math.abs(g.around.sum) / (2 * Math.PI); return g.frac >= 1; } },
+    { id: 'parker',
+      tank: .32, stars: [0.4, 0.7], view: [0, 0, 640, 700], lim: 460, start: ring(1.75e6, 270),
+      sys: () => { const G = 1.9e6; return [{ x: 0, y: 0, R: 38, gm: G, list: [{ kind: 'star', R: 38, gm: G }, { kind: 'rock', R: 24, gm: mass(5.5, 24), hue: 2, o: orbit(G, 215, 0, 0, -1.7, 1) }] }]; }, marks: [{ sys: 0, r: 75 }],
+      done: g => from(g, 0) < 75 },
+    { id: 'tour',
+      tank: 1, stars: [0.5, 0.85], view: [0, 0, 520, 760], lim: 540, start: { x: -125, y: -350, vx: -8, vy: 66 },
+      sys: () => [planet(-72, -190, 25, 'rock', 5.5, 1), planet(72, 15, 27, 'rock', 5.5, 3), planet(-72, 225, 25, 'rock', 5.5, 2)], marks: [{ sys: 0, r: 65 }, { sys: 1, r: 65 }, { sys: 2, r: 65 }],
+      done: g => { g.m.marks.forEach((k, i) => { if (!g.seenMarks.has(i) && from(g, i) < k.r) { g.seenMarks.add(i); g.ev.push(['', 'pass']); } }); return g.seenMarks.size === 3; } },
+    { id: 'empujon',
+      tank: 2, stars: [0.5, 0.75], view: [0, 0, 500, 740], lim: 520, once: true, start: { x: 40, y: -230, vx: 0, vy: Math.sqrt(E32 / 80) },
+      sys: () => [planet(-40, -230, 32, 'rock', 5.5, 0), planet(70, 60, 30, 'rock', 5.5, 2)], marks: [{ x: -60, y: 270, r: 62 }], done: g => Math.hypot(g.s.x + 60, g.s.y - 270) < 62 },
+    { id: 'cometas',
+      tank: 1.6, stars: [0.4, 0.65], view: [0, 0, 600, 740], lim: 460, start: { x: -60, y: -320, vx: 20, vy: 45 },
+      sys: () => { const q = planet(0, 0, 40, 'star', 2.8); for (let k = 0; k < 7; k++) q.list.push({ kind: 'comet', R: 9, gm: 0, o: orbit(q.gm, 175 + 9 * (k % 3), .5, k * 2 * Math.PI / 7, k * 1.7, k % 2 ? 1 : -1) }); return [q]; },
+      marks: [{ x: 60, y: 290, r: 50 }], done: g => Math.hypot(g.s.x - 60, g.s.y - 290) < 50 },
+    { id: 'tormenta',
+      tank: 3, stars: [0.2, 0.4], view: [0, 45, 470, 850], lim: 560, start: { x: -70, y: -285, vx: 0, vy: Math.sqrt(mass(5.5, 30) / 65) },
+      sys: () => [planet(-135, -285, 30, 'rock', 5.5, 1), planet(110, -10, 24, 'rock', 5.5, 3), planet(-60, 262, 30, 'rock', 5.5, 0)], marks: [{ sys: 2, r: 74 }], storm: { first: 1, every: 8, from: [0, Math.PI], shield: .3 },
+      done: g => from(g, 2) < 74 },
+    { id: 'lagrange',
+      tank: 2.5, stars: [0.3, 0.55], view: [0, 0, 480, 600], lim: 420, start: ring(E32, 85),
+      sys: () => { // planeta y luna giran alrededor de su centro de masa, como de verdad: solo así hay equilibrio a 60°. Es estable si la luna pesa menos de 1/26 del total
+        const m = mass(3.3, 12), G = E32 + m, a = 160, w = orbit(G, a, 0, 0, 2.2, 1), u = m / G, x = .5 - u, y = Math.sqrt(3) / 2;
+        return [{ x: 0, y: 0, R: 9, gm: G, list: [{ kind: 'rock', R: 32, gm: E32, hue: 3, o: { ...w, a: a * u, m0: w.m0 + Math.PI } }, { kind: 'moon', R: 12, gm: m, o: { ...w, a: a * (1 - u) } }, { ...POINT, o: { ...w, a: a * Math.hypot(x, y), m0: w.m0 + Math.atan2(y, x) } }] }]; },
+      marks: [{ sys: 0, body: 2, r: 34, prog: true }], frame: 2,
+      done: (g, dt) => { g.stay = near(g, g.systems[0].bodies[2], 34) ? (g.stay || 0) + dt : 0; g.frac = g.stay / 10; return g.stay > 10; } },
   ];
   function newMission(k) {
     const m = MISSIONS[k], g = newGame(1);
     g.systems = m.sys().map(q => { const sys = { i: 1, x: q.x, y: q.y, gm: q.gm, R: q.R, turn: 0, laps: 0, passed: true }; sys.bodies = q.list.map((b, j) => ({ x: 0, y: 0, hue: 0, id: (j * .37 + .2) % 1, ...b, sys })); return sys; });
     g.clouds = m.clouds || []; g.bodies = g.systems.flatMap(q => q.bodies); g.s = { ...m.start, t: 0 }; place(g.bodies, 0);
     const v = Math.hypot(g.s.vx, g.s.vy);
-    Object.assign(g, { m, k, rays: null, hx: g.s.vx / v, hy: g.s.vy / v, dom: g.systems[0], ang: Math.atan2(g.s.y - g.systems[0].y, g.s.x - g.systems[0].x), hold: 0, got: 0, flag: false, won: 0, lapDir: 0, sense: 0 });
+    Object.assign(g, { m, k, rays: null, hx: g.s.vx / v, hy: g.s.vy / v, dom: g.systems[0], ang: Math.atan2(g.s.y - g.systems[0].y, g.s.x - g.systems[0].x), hold: 0, got: 0, flag: false, won: 0, lapDir: 0, sense: 0, bursts: 0, seenMarks: new Set() });
+    if (m.storm) { g.rays = []; g.shield = m.storm.shield; }
     return g;
   }
   const starsFor = (m, gas) => gas >= m.stars[1] ? 3 : gas >= m.stars[0] ? 2 : 1;
@@ -458,6 +505,7 @@ const Core = (() => {
     let f = (inp.f ? 1 : 0) - (inp.b && sp > 6 ? 1 : 0), l = (inp.l ? 1 : 0) - (inp.r ? 1 : 0);
     f = throttle(g.jf || 0, f, dt); l = throttle(g.jl || 0, l, dt);
     const use = Math.abs(f) + Math.abs(l);
+    if (g.m && g.m.once) { if (use && g.gas > 0) g.pushed = true; else if (g.pushed && g.kept == null) { g.kept = g.gas; g.gas = 0; } } // un solo empujón: al soltar se acaba el gas, y lo que quedaba se guarda para las estrellas
     if (use) { if (g.gas <= 0) f = l = 0; else g.gas = Math.max(0, g.gas - use * (g.m ? 1 / g.m.tank : (g.open ? 1 / 6 / 1.6 : BURN / (1 + .6 * ease(level(g.top))))) * dt); }
     g.jf = f; g.jl = l;
     step(s, g.bodies, (g.hx * f - g.hy * l) * JET, (g.hy * f + g.hx * l) * JET, dt); drag(s, g.clouds, dt);
@@ -478,7 +526,8 @@ const Core = (() => {
     if (g.m) {
       const sense = Math.sign(dx * s.vy - dy * s.vx); if (sense !== g.sense) { d.turn = 0; g.sense = sense; }
       if (Math.abs(d.turn) >= 2 * Math.PI) { g.lapDir = Math.sign(d.turn); d.turn = 0; d.laps++; }
-      if (g.m.done(g, dt)) { g.won = starsFor(g.m, g.gas); return; }
+      if (g.m.storm) { storm(g); if (g.dead) return; }
+      if (g.m.done(g, dt)) { g.gas = g.kept ?? g.gas; g.won = starsFor(g.m, g.gas); return; }
       g.lost = Math.hypot(s.x - g.m.view[0], s.y - g.m.view[1]) > g.m.lim ? g.lost + dt : 0;
       if (g.lost > LOST) { g.dead = 'lost'; g.deadKind = 'lost'; }
       return;
@@ -511,9 +560,9 @@ const Core = (() => {
   const reach = d => Math.max(Math.sqrt(d.gm / JET), d.R + (d.bodies[0]?.o ? 75 : 25));
   function fog(g) { if (!g.fog && g.clouds.some(q => Math.hypot(q.x - g.s.x, q.y - g.s.y) < q.R)) { g.fog = true; g.ev.push(['nebula', 'pass']); } }
   // Futuro sin tocar nada: la misma física, con paso más grueso.
-  function predict(g, secs, dt = 1 / 90) {
-    const s = { ...g.s }, pts = []; let h = null;
-    for (let i = 1; i <= secs / dt; i++) { step(s, g.bodies, 0, 0, dt); drag(s, g.clouds, dt); if (i % 9 === 0) pts.push(s.x, s.y); if ((h = hit(s, g.bodies))) { h = [s.x, s.y]; break; } }
+  function predict(g, secs, dt = 1 / 90, b = null) { // b: si se da un cuerpo, los puntos salen vistos desde él, que se mueve
+    const s = { ...g.s }, pts = [], x0 = b && b.x, y0 = b && b.y; let h = null;
+    for (let i = 1; i <= secs / dt; i++) { step(s, g.bodies, 0, 0, dt); drag(s, g.clouds, dt); if (i % 9 === 0) b ? pts.push(s.x - b.x + x0, s.y - b.y + y0) : pts.push(s.x, s.y); if ((h = hit(s, g.bodies))) { h = b ? [s.x - b.x + x0, s.y - b.y + y0] : [s.x, s.y]; break; } }
     place(g.bodies, g.s.t);
     return { pts, hit: h };
   }
