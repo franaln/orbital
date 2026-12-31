@@ -45,6 +45,8 @@ const TEXT = {
     },
     event: { // los avisa physics.js
       asteroid: 'Asteroide: esquivalo',
+      junk: 'Basura espacial: esquivala',
+      dark: 'Energía oscura: te empuja hacia afuera',
       quarter: '+ gas',
       lap: '¡Órbita completa! Tanque lleno',
       lapAgain: 'Otra vuelta: un poco de gas',
@@ -266,7 +268,7 @@ const TEXT = {
     crash: {
       helix: 'Chocaste con la estrella que hay en el centro', ring: 'Chocaste con la estrella que hay en el centro', dumbbell: 'Chocaste con la estrella que hay en el centro', catseye: 'Chocaste con la estrella que hay en el centro',
       rock: 'Chocaste con un planeta rocoso', gas: 'Chocaste con un gigante gaseoso', star: 'Chocaste con una estrella', dwarf: 'Chocaste con una enana blanca',
-      moon: 'Chocaste con una luna', ast: 'Chocaste con un asteroide', comet: 'Chocaste con un cometa', sat: 'Chocaste con un satélite',
+      moon: 'Chocaste con una luna', ast: 'Chocaste con un asteroide', junk: 'Chocaste con basura espacial', comet: 'Chocaste con un cometa', sat: 'Chocaste con un satélite',
       earth: 'Chocaste con la Tierra', luna: 'Chocaste con la Luna', ray: 'La radiación destruyó la nave', b612: 'Chocaste con el asteroide B-612',
       tatoo: 'Chocaste con uno de los soles de Tatooine', tatooine: 'Chocaste con Tatooine', deathstar: 'Chocaste con la Estrella de la Muerte',
       sgr: 'Te tragó Sagitario A*', crab: 'Chocaste con el púlsar del Cangrejo', sun: 'Chocaste con el Sol', halley: 'Chocaste con el cometa Halley', ice: 'Chocaste con un cometa dormido', chip: 'Chocaste con un bloque de hielo',
@@ -362,6 +364,8 @@ const TEXT = {
     },
     event: {
       asteroid: 'Asteroid: dodge it',
+      junk: 'Space junk: dodge it',
+      dark: 'Dark energy: it pushes you outward',
       quarter: '+ gas',
       lap: 'Orbit complete! Tank full',
       lapAgain: 'Another lap: a bit more gas',
@@ -583,7 +587,7 @@ const TEXT = {
     crash: {
       helix: 'You crashed into the star at the center', ring: 'You crashed into the star at the center', dumbbell: 'You crashed into the star at the center', catseye: 'You crashed into the star at the center',
       rock: 'You crashed into a rocky planet', gas: 'You crashed into a gas giant', star: 'You crashed into a star', dwarf: 'You crashed into a white dwarf',
-      moon: 'You crashed into a moon', ast: 'You crashed into an asteroid', comet: 'You crashed into a comet', sat: 'You crashed into a satellite',
+      moon: 'You crashed into a moon', ast: 'You crashed into an asteroid', junk: 'You crashed into space junk', comet: 'You crashed into a comet', sat: 'You crashed into a satellite',
       earth: 'You crashed into the Earth', luna: 'You crashed into the Moon', ray: 'Radiation destroyed the ship', b612: 'You crashed into asteroid B-612',
       tatoo: 'You crashed into one of the suns of Tatooine', tatooine: 'You crashed into Tatooine', deathstar: 'You crashed into the Death Star',
       sgr: 'Sagittarius A* swallowed you', crab: 'You crashed into the Crab Pulsar', sun: 'You crashed into the Sun', halley: "You crashed into Halley's Comet", ice: 'You crashed into a sleeping comet', chip: 'You crashed into a block of ice',

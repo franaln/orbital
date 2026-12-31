@@ -44,8 +44,9 @@ const Core = (() => {
   function gravity(bodies, x, y, out) {
     let ax = 0, ay = 0;
     for (const b of bodies) {
-      if (!b.gm) continue;
+      if (!b.gm && !b.push) continue;
       const dx = b.x - x, dy = b.y - y, r = Math.hypot(dx, dy);
+      if (b.push) { const u = r / b.size; if (u < 1) { const f = b.push * 2.6 * (1 - u * u) / b.size; ax -= dx * f; ay -= dy * f; } continue; } // energía oscura: empuja para afuera, más cuanto más lejos del centro, y se apaga en el borde. El máximo es push, a .58 del radio
       if (r > FAR) continue;
       // Agujero negro: potencial de Paczyński–Wiita, GM/(r−rs)², que imita la relatividad cerca del horizonte.
       const d = b.rs ? Math.max(r - b.rs, 1) : Math.max(r, 1), q = Math.max(0, (r - NEAR) / (FAR - NEAR));
@@ -115,9 +116,9 @@ const Core = (() => {
   }
 
   function newGame(seed) {
-    const r = rng(seed), g = { seed, r, r2: rng(seed ^ 0x5bd1e995), r3: rng(seed ^ 0x2545f491), shield: 1, safe: 0, rays: [], burst: null, nextRay: 0, nextBurst: null, clouds: [], rocks: [], seen: 0, systems: [], bodies: [], cells: new Map(), used: new Set(),
-      s: { x: 78, y: 0, vx: 0, vy: 0, t: 0 }, hx: 0, hy: 1, gas: 1, laps: 0, passed: 0, top: 0, lost: 0, dead: null, ev: [], dom: null, ang: 0, free: true };
-    const h = g.home = makeSystem(0, 0, r); h.passed = true; g.s.vy = Math.sqrt(h.gm / 78); g.dom = h; g.cells.set('0,0', h);
+    const r = rng(seed), g = { seed, r, r2: rng(seed ^ 0x5bd1e995), r3: rng(seed ^ 0x2545f491), shield: 1, safe: 0, rays: [], burst: null, nextRay: 0, nextBurst: null, clouds: [], rocks: [], dark: [], seen: 0, junk: 0, systems: [], bodies: [], cells: new Map(), used: new Set(),
+      s: { x: -78, y: 0, vx: 0, vy: 0, t: 0 }, hx: 0, hy: -1, gas: 1, laps: 0, passed: 0, top: 0, lost: 0, dead: null, ev: [], dom: null, ang: Math.PI, free: true };
+    const h = g.home = makeSystem(0, 0, r); h.passed = true; g.s.vy = -Math.sqrt(h.gm / 78); /* sale de la izquierda y pasa por abajo: queda media vuelta para prepararse antes de ir hacia arriba */ g.dom = h; g.cells.set('0,0', h);
     around(g); return g;
   }
   /* Modo infinito: un mundo abierto hacia todos lados. Los astros van en una grilla triangular algo desordenada, a unas STEP
@@ -133,20 +134,32 @@ const Core = (() => {
     for (const b of q.bodies) if (b.kind === 'comet') { const a = Math.PI / 6 + Math.floor(u(0, 6)) * Math.PI / 3 + u(-.15, .15); Object.assign(b, { o: orbit(q.gm, 215, 1 - 2 * q.R / 215, a, b.o.m0, Math.sign(b.o.w)) }); } // más corta que la de otros modos: la parte lejana pasa entre dos vecinos
     // Nebulosas: en el medio de tres astros. Tapan la vista y frenan un poco. No van donde pasa un cometa, porque no se lo vería venir.
     if (n > 2 && !q.comet && r() < .3) q.fog = { x: x + STEP / 2 + u(-40, 40), y: y + ROW / 3 + u(-40, 40), R: u(130, 175), hue: Math.floor(u(0, 3)), id: r() };
-    g.cells.set(key, q); return q;
+    q.odd = r(); g.cells.set(key, q); return q;
   }
   function around(g) { // deja activo lo que está cerca de la nave
     const s = g.s; if (g.at && Math.hypot(s.x - g.at[0], s.y - g.at[1]) < 60) return;
-    g.at = [s.x, s.y]; const j0 = Math.round(s.y / ROW), i0 = Math.round(s.x / STEP - j0 / 2), all = [];
-    for (let a = -4; a <= 4; a++) for (let b = -3; b <= 3; b++) { const q = cellAt(g, i0 + a, j0 + b); if (Math.hypot(q.x - s.x, q.y - s.y) < VIEW) all.push(q); }
+    g.at = [s.x, s.y]; const j0 = Math.round(s.y / ROW), i0 = Math.round(s.x / STEP - j0 / 2), all = []; g.dark = [];
+    for (let a = -4; a <= 4; a++) for (let b = -3; b <= 3; b++) { const q = cellAt(g, i0 + a, j0 + b), p = pit(g, i0 + a, j0 + b); if (Math.hypot(q.x - s.x, q.y - s.y) < VIEW) all.push(q); if (p && Math.hypot(p.x - s.x, p.y - s.y) < VIEW) g.dark.push(p); }
     g.systems = all; g.clouds = all.map(q => q.fog).filter(Boolean); gather(g);
   }
-  const gather = g => { g.bodies = [...g.systems.flatMap(q => q.bodies), ...g.rocks]; place(g.bodies, g.s.t); };
-  // Asteroides: cruzan casi derecho por delante de la nave, por donde queden más lejos de los astros. Son órbitas enormes, de radio WAY.
+  // Zonas de energía oscura: en vez de atraer, empujan hacia afuera. Son un cuerpo más de la lista, así la línea de puntos las tiene en cuenta, pero no se chocan.
+  const PUSH = 55; // empuje máximo; un chorro da JET
+  const darkZone = (x, y, size, id) => { const b = { kind: 'dark', R: -99, gm: 0, push: PUSH, size, x, y, id, hue: 0 }; b.sys = b; return b; };
+  const FREQ_DARK = 1 / 1; // frecuencia de zonas de energía oscura, respecto a la de astros
+  function pit(g, i, j) { // en el medio de tres astros, sin tocar la parte donde se cuentan sus vueltas; si no entra una de buen tamaño, no hay
+    const q = cellAt(g, i, j); if (q.dark !== undefined) return q.dark; q.dark = null;
+    if (q.odd < FREQ_DARK && q.i > 2) {
+      const [x, y] = spot(i, j), X = x + STEP, Y = y + ROW * 2 / 3, size = Math.min(170, ...[[1, 0], [0, 1], [1, 1]].map(([a, b]) => { const k = cellAt(g, i + a, j + b); return Math.hypot(k.x - X, k.y - Y) - reach(k) * MARGIN; }));
+      if (size > 100) q.dark = darkZone(X, Y, size, q.odd / FREQ_DARK);
+    }
+    return q.dark;
+  }
+  const gather = g => { g.bodies = [...g.systems.flatMap(q => q.bodies), ...g.rocks, ...g.dark]; place(g.bodies, g.s.t); };
+  // Asteroides, y basura espacial, que es más lenta y aparece desde más cerca de la Tierra: cruzan casi derecho por delante de la nave, por donde queden más lejos de los astros. Son órbitas enormes, de radio WAY.
   const WAY = 6000;
   function cross(g) {
     const s = g.s, v = Math.hypot(s.vx, s.vy), n = level(Math.hypot(s.x, s.y)), d = g.dom, key = Math.round(s.x / 400) + ',' + Math.round(s.y / 400);
-    if (n > 4 && v > 50 && g.rocks.length < 2 && !g.used.has(key) && v * v / 2 > d.gm / Math.hypot(d.x - s.x, d.y - s.y)) { // un sorteo por zona, y solo en viaje: no molestan al que está orbitando
+    if (n > 2 && v > 50 && g.rocks.length < 2 && !g.used.has(key) && v * v / 2 > d.gm / Math.hypot(d.x - s.x, d.y - s.y)) { // un sorteo por zona, y solo en viaje: no molestan al que está orbitando
       g.used.add(key); const u = (a, b) => a + (b - a) * g.r2(), h = hard(n);
       if (u(0, 1) < .2 + .5 * h) {
         let best = null, most = 95;
@@ -156,11 +169,11 @@ const Core = (() => {
           if (free > most) { most = free; best = [x, y, ux, uy, L]; }
         }
         if (best) {
-          const [x, y, ux, uy, L] = best, w = u(60, 80) + 25 * h, dir = g.r2() < .5 ? -1 : 1, x0 = Math.min(640, Math.max(440, w * L / v * u(.85, 1.15))), a = Math.atan2(-ux, uy); // el centro queda a un costado, perpendicular al cruce
+          const [x, y, ux, uy, L] = best, junk = n <= 4 || g.r2() < .3, w = junk ? u(45, 65) : u(60, 80) + 25 * h, dir = g.r2() < .5 ? -1 : 1, x0 = Math.min(640, Math.max(440, w * L / v * u(.85, 1.15))), a = Math.atan2(-ux, uy); // el centro queda a un costado, perpendicular al cruce
           const o = orbit(w * w * WAY, WAY, 0, 0, 0, dir); o.m0 = a - dir * x0 / WAY - o.w * s.t;
-          g.rocks.push({ kind: 'ast', R: u(8, 13), gm: 0, o, sys: { x: x - Math.cos(a) * WAY, y: y - Math.sin(a) * WAY }, x, y, hue: Math.floor(u(0, 4)), id: g.r2(), end: s.t + (x0 + 700) / w });
-          const b = g.rocks[g.rocks.length - 1]; if (b.id < .05) b.is = 'b612';
-          if (g.seen++ < 3) g.ev.push(['asteroid', 'warn']);
+          g.rocks.push({ kind: junk ? 'junk' : 'ast', R: junk ? u(7, 10) : u(8, 13), gm: 0, o, sys: { x: x - Math.cos(a) * WAY, y: y - Math.sin(a) * WAY }, x, y, hue: Math.floor(u(0, 4)), id: g.r2(), end: s.t + (x0 + 700) / w });
+          const b = g.rocks[g.rocks.length - 1]; if (!junk && b.id < .05) b.is = 'b612';
+          if (junk) { if (g.junk++ < 3) g.ev.push(['junk', 'warn']); } else if (g.seen++ < 3) g.ev.push(['asteroid', 'warn']);
           gather(g);
         }
       }
@@ -330,7 +343,7 @@ const Core = (() => {
   function newMission(k) {
     const m = MISSIONS[k], g = newGame(1);
     g.systems = m.sys().map(q => { const sys = { i: 1, x: q.x, y: q.y, gm: q.gm, R: q.R, turn: 0, laps: 0, passed: true }; sys.bodies = q.list.map((b, j) => ({ x: 0, y: 0, hue: 0, id: (j * .37 + .2) % 1, ...b, sys })); return sys; });
-    g.clouds = m.clouds || []; g.bodies = g.systems.flatMap(q => q.bodies); g.s = { ...m.start, t: 0 }; place(g.bodies, 0);
+    g.clouds = m.clouds || []; g.dark = []; g.bodies = g.systems.flatMap(q => q.bodies); g.s = { ...m.start, t: 0 }; place(g.bodies, 0);
     const v = Math.hypot(g.s.vx, g.s.vy);
     Object.assign(g, { m, k, rays: null, hx: g.s.vx / v, hy: g.s.vy / v, dom: g.systems[0], ang: Math.atan2(g.s.y - g.systems[0].y, g.s.x - g.systems[0].x), hold: 0, got: 0, flag: false, won: 0, lapDir: 0, sense: 0, bursts: 0, seenMarks: new Set() });
     if (m.storm) { g.rays = []; g.shield = m.storm.shield; }
@@ -452,13 +465,16 @@ const Core = (() => {
   }
   // Cosas chicas y sueltas, para que no haya tramos largos sin nada a la vista: rocas y hielos en grupo, peñascos,
   // jirones de gas y, afuera de la Vía Láctea, galaxias enanas. En los grandes vacíos no hay.
-  const LOOSE = 400;
+  // Cerca de la Tierra, en vez de rocas hay basura espacial, que da vueltas despacio; entre las galaxias, zonas de energía oscura.
+  const LOOSE = 400, LITTER = 5500;
   function stray(g, i, j) {
     const key = 's' + i + ',' + j; if (g.cells.has(key)) return g.cells.get(key);
     const r = dice(g, i, j, 6), u = (a, b) => a + (b - a) * r(), x = (i + u(-.3, .3)) * LOOSE, y = (j + u(-.3, .3)) * LOOSE, d = Math.hypot(x, y), kind = r(); let q = null;
     if (d > 700 && d < MAP.LAST && r() < (d < MAP.END ? .36 : .62)) {
       const base = { x, y, R: 60, laps: 0, turn: 0, quarters: 0 };
-      if (d > MAP.EDGE) q = kind < .75 ? { ...base, bits: [{ kind: 'galaxy', R: -5, gm: 0, size: u(24, 44), look: { form: r() < .6 ? 'irregular' : 'round', seed: 40 + Math.floor(r() * 6), tilt: u(-1.5, 1.5), flat: u(.5, 1), blue: r() < .5 }, sys: { x, y }, x, y, hue: 0, id: r() }] } : { ...base, R: u(65, 95), hue: Math.floor(u(0, 3)), id: r(), drag: .02 };
+      if (d < LITTER) q = { ...base, bits: Array.from({ length: 1 + Math.floor(r() * 3) }, (_, k) => { const sys = { x, y }; return { kind: 'junk', R: u(6, 9), gm: 0, sys, o: { a: 25 + 28 * k, e: 0, m0: u(0, 6.28), w: (r() < .5 ? -1 : 1) * u(.15, .35), c: 1, s: 0 }, x, y, hue: 0, id: r() }; }) };
+      else if (d > MAP.EDGE + 2500 && kind > .86) q = { ...base, dark: darkZone(x, y, u(120, 170), r()) };
+      else if (d > MAP.EDGE) q = kind < .7 ? { ...base, bits: [{ kind: 'galaxy', R: -5, gm: 0, size: u(24, 44), look: { form: r() < .6 ? 'irregular' : 'round', seed: 40 + Math.floor(r() * 6), tilt: u(-1.5, 1.5), flat: u(.5, 1), blue: r() < .5 }, sys: { x, y }, x, y, hue: 0, id: r() }] } : { ...base, R: u(65, 95), hue: Math.floor(u(0, 3)), id: r(), drag: .02 };
       else if (d > MAP.END && kind < .35) q = lump(r, x, y, u(12, 17));
       else if (d > MAP.END && kind < .6) q = { ...base, R: u(65, 95), hue: Math.floor(u(0, 3)), id: r(), drag: .02 };
       else { const ice = d > MAP.at('saturn'), n = 2 + Math.floor(r() * 3); q = { ...base, bits: Array.from({ length: n }, (_, k) => { const a = k / n * 6.28 + u(0, 1), e = u(22, 58), bx = x + Math.cos(a) * e, by = y + Math.sin(a) * e; return { kind: 'ast', is: ice ? 'chip' : undefined, R: u(4, 9), gm: 0, sys: { x: bx, y: by }, x: bx, y: by, hue: 0, id: r() }; }) }; }
@@ -483,7 +499,7 @@ const Core = (() => {
     if (R0 > MAP.END - REACH) { const m = Math.round(s.x / WIDE), n = Math.round(s.y / WIDE); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const q = plain(g, m + a, n + b); if (q && far(q) < REACH && ![...g.spots.values()].some(k => Math.hypot(k.x - q.x, k.y - q.y) < (k.soft === 'void' ? k.R : 700))) all.push(q); } }
     g.systems = [g.home, ...near.filter(q => !q.soft), ...all.filter(q => q.bodies)]; g.clouds = [...near.map(q => q.cloud).filter(Boolean), ...all.filter(q => !q.bodies)]; g.soft = near.filter(q => q.soft);
     const freed = (q, d) => g.clear && Math.hypot(q.x - g.clear[0], q.y - g.clear[1]) < d;
-    g.rocks = []; const c = Math.round(s.x / ROCK), d = Math.round(s.y / ROCK);
+    g.rocks = []; g.dark = []; const c = Math.round(s.x / ROCK), d = Math.round(s.y / ROCK);
     if (R0 < MAP.END + 900) for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) {
       const q = stone(g, c + a, d + b); if (q && !freed(q, 500) && !g.systems.some(k => Math.hypot(k.x - q.x, k.y - q.y) < 230)) g.rocks.push(q); // lejos de los astros, para poder orbitarlos tranquilo
     }
@@ -491,6 +507,7 @@ const Core = (() => {
       const m = Math.round(s.x / LOOSE), n = Math.round(s.y / LOOSE), big = [...g.systems, ...g.clouds, ...g.soft];
       for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) {
         const q = stray(g, m + a, n + b); if (!q || freed(q, 900) || big.some(k => Math.hypot(k.x - q.x, k.y - q.y) < (k.soft === 'void' ? k.R : k.gm ? q.bodies ? 460 : 310 : 250))) continue;
+        if (q.dark) { if (big.every(k => Math.hypot(k.x - q.x, k.y - q.y) > q.dark.size + (k.gm ? reach(k) * MARGIN : k.R || 0))) g.dark.push(q.dark); continue; }
         if (q.bits) g.rocks.push(...q.bits); else if (q.bodies) g.systems.push(q); else g.clouds.push(q);
       }
     }
@@ -510,11 +527,12 @@ const Core = (() => {
     g.jf = f; g.jl = l;
     step(s, g.bodies, (g.hx * f - g.hy * l) * JET, (g.hy * f + g.hx * l) * JET, dt); drag(s, g.clouds, dt);
     const h = hit(s, g.bodies);
-    if (h) { g.dead = h.is || h.kind; g.deadKind = h.kind; return; }
+    if (h) { g.dead = h.is || h.kind; g.deadKind = h.kind; g.crash = h; return; }
 
     for (const b of g.bodies) if (b.kind === 'station' && Math.hypot(b.x - s.x, b.y - s.y) < b.R + 10) {
       b.sys.bodies = b.sys.bodies.filter(q => q !== b); g.bodies = g.bodies.filter(q => q !== b); g.got++; // solo hay en la misión del encuentro
     }
+
     // Astro dominante: el que más tira en este punto. Alrededor de él se cuentan las vueltas.
     let d = null, best = 0;
     for (const q of g.systems) { const a = q.gm / ((q.x - s.x) ** 2 + (q.y - s.y) ** 2); if (a > best) { best = a; d = q; } }
@@ -532,8 +550,9 @@ const Core = (() => {
       if (g.lost > LOST) { g.dead = 'lost'; g.deadKind = 'lost'; }
       return;
     }
+
     // Cada cuarto de vuelta a un astro nuevo ya devuelve algo de gas; la vuelta entera llena el tanque.
-    // Pasar de largo también cuenta: es impulsarse con la gravedad del astro. Pero solo suma lo que se gira adentro del círculo o ya en órbita (near), que es lo que muestra la barra; si te vas y volvés, sigue desde donde estaba.
+    // Pasar de largo también cuenta: es impulsarse con la gravedad del astro. Pero solo suma lo que se gira adentro del círculo, con un margen (near, ver counts), que es lo que muestra la barra; si te vas y volvés, sigue desde donde estaba.
     const quarter = Math.floor((d.near || 0) / (Math.PI / 2));
     if (d.i && !d.laps && quarter > d.quarters && quarter < 4) { d.quarters = quarter; if (g.gas < 1) { g.gas = Math.min(1, g.gas + (g.open ? .15 : .15)); g.ev.push(['quarter', 'pass']); } }
     if (d.near >= 2 * Math.PI) {
@@ -554,11 +573,16 @@ const Core = (() => {
     around(g); cross(g); radiation(g, dt);
     fog(g);
   }
+
   // Radio del círculo que se dibuja: ahí la gravedad iguala a un chorro. Los astros muy livianos no lo tienen: vale pasar rozándolos.
   // En las estrellas dobles hay que orbitar por afuera de los dos círculos.
-  const counts = g => { const d = g.dom, s = g.s, R = Math.hypot(s.x - d.x, s.y - d.y); return R < reach(d) || (s.vx * s.vx + s.vy * s.vy) / 2 < d.gm / R; }; // si lo que girás suma para el gas: adentro del círculo, o afuera pero en órbita
+  const MARGIN = 1.25; // las vueltas que dan gas cuentan en la atmósfera y un 25 % más afuera, para que una órbita que apenas se asoma no pierda parte del giro
+  const counts = g => Math.hypot(g.s.x - g.dom.x, g.s.y - g.dom.y) < reach(g.dom) * MARGIN;
   const reach = d => Math.max(Math.sqrt(d.gm / JET), d.R + (d.bodies[0]?.o ? 75 : 25));
-  function fog(g) { if (!g.fog && g.clouds.some(q => Math.hypot(q.x - g.s.x, q.y - g.s.y) < q.R)) { g.fog = true; g.ev.push(['nebula', 'pass']); } }
+  function fog(g) {
+    if (!g.inky && g.dark.some(q => Math.hypot(q.x - g.s.x, q.y - g.s.y) < q.size)) { g.inky = true; g.ev.push(['dark', 'pass']); }
+    if (!g.fog && g.clouds.some(q => Math.hypot(q.x - g.s.x, q.y - g.s.y) < q.R)) { g.fog = true; g.ev.push(['nebula', 'pass']); } }
+
   // Futuro sin tocar nada: la misma física, con paso más grueso.
   function predict(g, secs, dt = 1 / 90, b = null) { // b: si se da un cuerpo, los puntos salen vistos desde él, que se mueve
     const s = { ...g.s }, pts = [], x0 = b && b.x, y0 = b && b.y; let h = null;
@@ -566,6 +590,7 @@ const Core = (() => {
     place(g.bodies, g.s.t);
     return { pts, hit: h };
   }
+
   // Elementos orbitales respecto del astro dominante (problema de dos cuerpos).
   function elements(g) {
     const s = g.s, d = g.dom, x = s.x - d.x, y = s.y - d.y, r = Math.hypot(x, y);
@@ -574,18 +599,20 @@ const Core = (() => {
     // vesc: velocidad de escape acá. low: distancia mínima al centro. out: ya pasó por ahí y se está yendo.
     return { E, h, e, r, vesc: Math.sqrt(2 * d.gm / r), low: h * h / d.gm / (1 + e), out: E >= 0 && x * s.vx + y * s.vy > 0 };
   }
+
   // Ayuda para aprender a orbitar: 'l' o 'r' para desviarse si vas derecho al astro, 'brake' cerca del punto más bajo si todavía vas de paso, 'wait' si ya quedaste.
   const LEAD = .4;
   function tip(g) {
     const d = g.dom, s = g.s; if (g.m || g.laps >= 3 || d.core || !d.i || d.laps || g.dead) return null;
     const q = elements(g), far = q.E < 0 ? -d.gm / (2 * q.E) * (1 + q.e) : Infinity, low = q.h * q.h / d.gm / (1 + q.e);
-    if (far < 215) return low > d.R + 8 ? 'wait' : null;
+    const lim = reach(d) * MARGIN; // hasta dónde suma la vuelta (counts): recién avisa que quedaste cuando toda la órbita entra ahí
+    if (far < lim) return low > d.R + 8 ? 'wait' : null;
     // El aviso de frenar se corta LEAD segundos antes, porque el dedo tarda en soltar.
     const v = Math.hypot(s.vx, s.vy), E2 = (v - JET * LEAD * Math.max(0, -g.jf || 0)) ** 2 / 2 - d.gm / q.r;
-    if (g.jf < 0 && E2 < -d.gm / (q.r + 215)) return null;
+    if (g.jf < 0 && E2 < -d.gm / (q.r + lim)) return null;
     const v2 = v * v, tp = -((s.x - d.x) * s.vx + (s.y - d.y) * s.vy) / v2; // segundos hasta el punto más bajo
     if (low < d.R + 18 && tp > .5 && q.r < 330) return (d.x - s.x) * s.vy - (d.y - s.y) * s.vx > 0 ? 'l' : 'r'; // astro a la derecha: empujar a la izquierda
-    return low > d.R + 12 && low < 150 && q.r < 200 && tp < .5 && tp > -1.2 ? 'brake' : null;
+    return low > d.R + 12 && low < Math.min(150, lim * .9) && q.r < 200 && tp < .5 && tp > -1.2 ? 'brake' : null;
   }
   return { tailLen, inTail, hard, dist, now, real: MAP.real, MAP, shaded, tail, reach, counts, RAY, COVER, inC, kms, proper, tip, throttle, newGame, newFree, snap, goHome, count, TOTAL, newMission, MISSIONS, starsFor, tick, predict, elements, place, step, kepler, orbit, mass, gravity, DT, JET, LOST, SHIP, LY };
 })();
