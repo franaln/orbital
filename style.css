@@ -70,6 +70,7 @@ h1,h2,#score{font-family:Righteous,"Avenir Next",system-ui,sans-serif;font-weigh
 .alt{background:var(--key);color:var(--ink)}
 .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
 .row .go{margin:0;padding:0 24px}
+.setting{margin-top:12px;padding:4px 10px;border:0;background:none;color:var(--dim);font:500 14px Barlow,system-ui,sans-serif;cursor:pointer}
 
 /* ---- Estrellas de las misiones ---- */
 .st{display:inline-flex;gap:3px;color:#f2c983}
@@ -102,6 +103,7 @@ h1,h2,#score{font-family:Righteous,"Avenir Next",system-ui,sans-serif;font-weigh
 #keys{display:grid;grid-template:62px 62px/1fr 1fr 1fr;gap:8px;max-width:520px;margin:auto} /* alto de los botones: 62px cada fila */
 #keys button{border:0;border-radius:18px;background:var(--key);color:var(--ink);font:700 14px/1 Barlow,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;touch-action:none;box-shadow:inset 0 -4px var(--edge)}
 #keys button.on{background:var(--gas);color:var(--deep);box-shadow:none} /* apretado */
+#pad.keyboard{display:none}
 #kl,#kr{grid-row:1/3}
 #kl{grid-column:1}
 #kf,#kb{grid-column:2}

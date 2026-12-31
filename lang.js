@@ -13,6 +13,7 @@ const TEXT = {
       missions: 'Misiones', missionsSub: 'con objetivos',
       explore: 'Explorar', exploreSub: 'el universo', exploreOn: 'seguí tu viaje',
       home: 'Inicio', ship: 'Tocá la nave para cambiarla',
+      controls: 'Controles', controlsAuto: 'automáticos', controlsShow: 'siempre visibles', controlsHide: 'siempre ocultos',
     },
     button: {
       next: 'Siguiente', again: 'Otra vez', start: 'Empezar', resume: 'Seguir', restart: 'Reiniciar', toEarth: 'Volver a la Tierra', sure: 'Tocá otra vez', back: 'Volver', pause: 'Pausa y menú',
@@ -332,6 +333,7 @@ const TEXT = {
       missions: 'Missions', missionsSub: 'with goals',
       explore: 'Explore', exploreSub: 'the universe', exploreOn: 'continue the trip',
       home: 'Home', ship: 'Tap the ship to change it',
+      controls: 'Controls', controlsAuto: 'automatic', controlsShow: 'always visible', controlsHide: 'always hidden',
     },
     button: {
       next: 'Next', again: 'Play again', start: 'Start', resume: 'Resume', restart: 'Restart', toEarth: 'Back to Earth', sure: 'Tap again', back: 'Back', pause: 'Pause and menu',

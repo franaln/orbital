@@ -12,6 +12,8 @@ const INK = '#fbeed3', BG = '#1f242f', HOT = '#ff6f4e', GAS = '#8fe0c8';
 let W = 1, H = 1, V = 1, padH = 0, msgY = 150, z = 1, dpr = 1, g, mode = 'menu', cam = { x: 0, y: 0 }, eye = { x: 0, y: 0 }, lift = 0, bits = [], eggs = [], waves = [], wreck = null, acc = 0, last = 0, msgT = 0, overAt = 0;
 let best = +load('periapsis.lejos') || 0, mute = load('periapsis.mute') === '1';
 let mis = {}; try { mis = JSON.parse(load('periapsis.misiones')) || {}; } catch {}
+let padMode = ['auto', 'show', 'hide'].includes(load('periapsis.controles')) ? load('periapsis.controles') : 'auto', keyboardUsed = false;
+const padModeText = () => txt.menu['controls' + ({ auto: 'Auto', show: 'Show', hide: 'Hide' }[padMode])];
 const starRow = n => [1, 2, 3].map(i => `<svg viewBox="0 0 24 24" class="${i > n ? 'no' : ''}"><path d="M12 2l3 6.6 7.2.8-5.4 4.8 1.6 7.1L12 17.7l-6.4 3.6 1.6-7.1L1.8 9.4 9 8.6z"/></svg>`).join('');
 const inp = { l: 0, r: 0, f: 0, b: 0 };
 
@@ -84,10 +86,10 @@ function teach() {
   g.told[t[0]] = true; noted(t[0]); say(txt.tip[t[0]], false, 3.2);
 }
 function show() {
-  const h = H; $('pad').hidden = mode === 'menu' || mode === 'list' || mode === 'over'; size(); // los controles aparecen recién al arrancar
+  const h = H; $('pad').hidden = mode === 'menu' || mode === 'list' || mode === 'over'; $('pad').classList.toggle('keyboard', padMode === 'hide' || padMode === 'auto' && keyboardUsed); size(); // los controles aparecen recién al arrancar
   if (mode === 'play') { cam.y += (h - H) / 2 / z; eye.y += (h - H) / 2 / z; } // al achicarse la vista, el planeta no salta
   $('menu').hidden = mode !== 'menu'; $('over').hidden = mode !== 'over'; $('paused').hidden = mode !== 'pause'; $('list').hidden = mode !== 'list'; $('brief').hidden = mode !== 'brief';
-  $('bfree').querySelector('small').textContent = trip ? txt.menu.exploreOn : txt.menu.exploreSub; $('hud').hidden = mode === 'list'; $('info').style.visibility = mode === 'menu' || mode === 'over' ? 'hidden' : ''; $('bpause').style.visibility = mode === 'play' ? '' : 'hidden'; $('blang').hidden = mode !== 'menu';
+  $('bfree').querySelector('small').textContent = trip ? txt.menu.exploreOn : txt.menu.exploreSub; $('padmode').textContent = padModeText(); $('hud').hidden = mode === 'list'; $('info').style.visibility = mode === 'menu' || mode === 'over' ? 'hidden' : ''; $('bpause').style.visibility = mode === 'play' ? '' : 'hidden'; $('blang').hidden = mode !== 'menu';
 }
 
 // Explorar se guarda solo: al visitar un lugar, cada cinco segundos, al pausar, al salir y al chocar (ahí, para volver al último lugar).
@@ -178,7 +180,7 @@ document.querySelectorAll('#keys button').forEach(b => {
 const KEY = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowUp: 'f', w: 'f', ArrowDown: 'b', s: 'b' };
 addEventListener('keydown', e => {
   const k = KEY[e.key] || KEY[e.key.toLowerCase()];
-  if (k) { e.preventDefault(); if (!e.repeat) press(k, 1); return; }
+  if (k) { e.preventDefault(); if (!e.repeat) { keyboardUsed = true; show(); press(k, 1); } return; }
   if (e.key === 'Escape' || e.key === 'p') mode === 'pause' ? resume() : pause();
   if ((e.key === ' ' || e.key === 'Enter') && !e.repeat && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (mode === 'pause') resume(); else if (mode === 'menu') start(); else if (mode === 'brief') go(); else if (mode === 'over') $('bnext').hidden ? again() : next(); }
 });
@@ -186,6 +188,7 @@ addEventListener('keyup', e => { const k = KEY[e.key] || KEY[e.key.toLowerCase()
 const late = () => performance.now() - overAt > 800;
 const again = () => { if (late()) retry(); }, next = () => { if (late()) brief(g.k + 1); };
 $('bgo').onclick = start; $('bfree').onclick = roam; $('bmis').onclick = list; $('bback').onclick = home; $('bstart').onclick = go;
+$('bpad').onclick = () => { padMode = ({ auto: 'show', show: 'hide', hide: 'auto' })[padMode]; if (padMode === 'auto') keyboardUsed = false; save('periapsis.controles', padMode); show(); };
 $('ms').onclick = e => { const b = e.target.closest('button'); if (b) brief(+b.dataset.m); };
 $('bagain').onclick = again; $('bnext').onclick = next; $('bout').onclick = () => { if (late()) g.m ? list() : home(); };
 $('bres').onclick = resume; $('bretry').onclick = restart; $('bquit').onclick = () => { record(); g.m ? list() : home(); }; $('bpause').onclick = pause; $('blist').onclick = list;
@@ -194,7 +197,7 @@ $('bsnd').onclick = () => { mute = !mute; save('periapsis.mute', mute ? 1 : 0); 
 // Idioma: escribe los textos fijos de la página. Los demás se piden a txt cuando hacen falta.
 function speak() {
   const at = k => k.split('.').reduce((o, q) => o[q], txt);
-  document.documentElement.lang = lang; $('blang').textContent = lang === 'es' ? 'EN' : 'ES'; drawMute();
+  document.documentElement.lang = lang; $('blang').textContent = lang === 'es' ? 'EN' : 'ES'; drawMute(); $('padmode').textContent = padModeText();
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = at(e.dataset.t);
   if (trip) $('bfree').querySelector('small').textContent = txt.menu.exploreOn;
   for (const e of document.querySelectorAll('[data-aria]')) e.setAttribute('aria-label', at(e.dataset.aria));
