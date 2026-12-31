@@ -145,7 +145,7 @@ const Core = (() => {
   // Zonas de energía oscura: en vez de atraer, empujan hacia afuera. Son un cuerpo más de la lista, así la línea de puntos las tiene en cuenta, pero no se chocan.
   const PUSH = 55; // empuje máximo; un chorro da JET
   const darkZone = (x, y, size, id) => { const b = { kind: 'dark', R: -99, gm: 0, push: PUSH, size, x, y, id, hue: 0 }; b.sys = b; return b; };
-  const FREQ_DARK = 1 / 1; // frecuencia de zonas de energía oscura, respecto a la de astros
+  const FREQ_DARK = 1 / 10; // frecuencia de zonas de energía oscura, respecto a la de astros
   function pit(g, i, j) { // en el medio de tres astros, sin tocar la parte donde se cuentan sus vueltas; si no entra una de buen tamaño, no hay
     const q = cellAt(g, i, j); if (q.dark !== undefined) return q.dark; q.dark = null;
     if (q.odd < FREQ_DARK && q.i > 2) {
