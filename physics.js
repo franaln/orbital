@@ -465,21 +465,27 @@ const Core = (() => {
   }
   // Cosas chicas y sueltas, para que no haya tramos largos sin nada a la vista: rocas y hielos en grupo, peñascos,
   // jirones de gas y, afuera de la Vía Láctea, galaxias enanas. En los grandes vacíos no hay.
-  // Cerca de la Tierra, en vez de rocas hay basura espacial, que da vueltas despacio; entre las galaxias, zonas de energía oscura.
-  const LOOSE = 400, LITTER = 5500;
+  // En el sistema solar, cada tanto, un pedazo de basura espacial a la deriva; entre las galaxias, zonas de energía oscura.
+  const LOOSE = 400, LITTER = .06, DEBRIS = .3; // LITTER: basura suelta por casilla vacía; DEBRIS: astros con basura en órbita
   function stray(g, i, j) {
     const key = 's' + i + ',' + j; if (g.cells.has(key)) return g.cells.get(key);
     const r = dice(g, i, j, 6), u = (a, b) => a + (b - a) * r(), x = (i + u(-.3, .3)) * LOOSE, y = (j + u(-.3, .3)) * LOOSE, d = Math.hypot(x, y), kind = r(); let q = null;
     if (d > 700 && d < MAP.LAST && r() < (d < MAP.END ? .36 : .62)) {
       const base = { x, y, R: 60, laps: 0, turn: 0, quarters: 0 };
-      if (d < LITTER) q = { ...base, bits: Array.from({ length: 1 + Math.floor(r() * 3) }, (_, k) => { const sys = { x, y }; return { kind: 'junk', R: u(6, 9), gm: 0, sys, o: { a: 25 + 28 * k, e: 0, m0: u(0, 6.28), w: (r() < .5 ? -1 : 1) * u(.15, .35), c: 1, s: 0 }, x, y, hue: 0, id: r() }; }) };
-      else if (d > MAP.EDGE + 2500 && kind > .86) q = { ...base, dark: darkZone(x, y, u(120, 170), r()) };
+      if (d > MAP.EDGE + 2500 && kind > .86) q = { ...base, dark: darkZone(x, y, u(120, 170), r()) };
       else if (d > MAP.EDGE) q = kind < .7 ? { ...base, bits: [{ kind: 'galaxy', R: -5, gm: 0, size: u(24, 44), look: { form: r() < .6 ? 'irregular' : 'round', seed: 40 + Math.floor(r() * 6), tilt: u(-1.5, 1.5), flat: u(.5, 1), blue: r() < .5 }, sys: { x, y }, x, y, hue: 0, id: r() }] } : { ...base, R: u(65, 95), hue: Math.floor(u(0, 3)), id: r(), drag: .02 };
       else if (d > MAP.END && kind < .35) q = lump(r, x, y, u(12, 17));
       else if (d > MAP.END && kind < .6) q = { ...base, R: u(65, 95), hue: Math.floor(u(0, 3)), id: r(), drag: .02 };
       else { const ice = d > MAP.at('saturn'), n = 2 + Math.floor(r() * 3); q = { ...base, bits: Array.from({ length: n }, (_, k) => { const a = k / n * 6.28 + u(0, 1), e = u(22, 58), bx = x + Math.cos(a) * e, by = y + Math.sin(a) * e; return { kind: 'ast', is: ice ? 'chip' : undefined, R: u(4, 9), gm: 0, sys: { x: bx, y: by }, x: bx, y: by, hue: 0, id: r() }; }) }; }
     }
+    else if (d > 700 && d < MAP.END && r() < LITTER) q = { x, y, R: 60, bits: [scrap(r, { x, y }, { a: u(40, 80), e: 0, m0: u(0, 6.28), w: (r() < .5 ? -1 : 1) * u(.12, .2), c: 1, s: 0 })] };
     g.cells.set(key, q); return q;
+  }
+  const scrap = (r, sys, o) => ({ kind: 'junk', R: 6 + 3 * r(), gm: 0, sys, o, x: sys.x, y: sys.y, hue: 0, id: r() });
+  function debris(g, q) { // la basura en órbita de un astro, si le tocó: afuera de donde se cuentan las vueltas y de sus lunas
+    if (q.trash !== undefined) return q.trash;
+    const r = dice(g, Math.round(q.x), Math.round(q.y), 8), far = Math.max(reach(q) * MARGIN, ...q.bodies.map(b => b.o ? b.o.a * (1 + b.o.e) + b.R : 0));
+    return q.trash = r() < DEBRIS ? scrap(r, q, orbit(q.gm, far + 20 + 30 * r(), 0, 0, r() * 6.28, r() < .5 ? -1 : 1)) : null;
   }
   function explore(g) { // deja activo lo que está cerca de la nave
     const s = g.s; if (g.at && Math.hypot(s.x - g.at[0], s.y - g.at[1]) < 60) return;
@@ -511,6 +517,7 @@ const Core = (() => {
         if (q.bits) g.rocks.push(...q.bits); else if (q.bodies) g.systems.push(q); else g.clouds.push(q);
       }
     }
+    for (const q of g.systems) if (q.gm && Math.hypot(q.x, q.y) < MAP.END && !freed(q, 900)) { const b = debris(g, q); if (b) g.rocks.push(b); }
     gather(g);
     while (g.zone < MAP.ZONES.length && R0 > MAP.ZONES[g.zone].r) g.ev.push(['zone', 'found', MAP.ZONES[g.zone++].id]);
   }
